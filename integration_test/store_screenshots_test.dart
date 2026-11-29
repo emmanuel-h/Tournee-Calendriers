@@ -22,6 +22,7 @@ import 'package:tournee_calendriers/ui/app.dart';
 
 import '../test/domain/sector/sector_fixtures.dart' show nameOf;
 import '../test/support/fakes/fake_my_sectors_store.dart';
+import '../test/support/fakes/fake_open_round_store.dart';
 import '../test/support/fakes/fake_phone_settings.dart';
 import '../test/support/fakes/fake_sector_repository.dart';
 import '../test/support/fakes/fake_street_repository.dart';
@@ -67,11 +68,13 @@ void main() {
   testWidgets('should show the five screens of the store listing', (
     tester,
   ) async {
+    final rounds = FakeOpenRoundStore();
     await tester.pumpWidget(
       ProviderScope(
         overrides: fakePhone(
           nativeMap: true,
           member: leaOnPhone,
+          rounds: rounds,
           now: storeNow,
           streets: FakeStreetRepository(storeStreets()),
           sectors: FakeSectorRepository([storeSector]),
@@ -133,6 +136,10 @@ void main() {
     await tester.tap(comeBack);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SnackBarAction, 'Commencer'));
+    await tester.pumpAndSettle();
+    // The app hears the store's changes: the tournée just started comes
+    // back under way, with its dons.
+    await rounds.save(storeRoundUnderWay(rounds.openRound!));
     await tester.pumpAndSettle();
     await tester.tap(comeBack);
     await capture(tester, 'phone-3');

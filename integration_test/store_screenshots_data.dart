@@ -5,6 +5,10 @@
 // Everything here is made up but the streets and their shapes, which come
 // from OpenStreetMap (© OpenStreetMap contributors, ODbL); no device id,
 // no real join code.
+import 'package:tournee_calendriers/domain/round/amount.dart';
+import 'package:tournee_calendriers/domain/round/donation.dart';
+import 'package:tournee_calendriers/domain/round/payment_method.dart';
+import 'package:tournee_calendriers/domain/round/round.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
@@ -34,6 +38,35 @@ import '../test/support/street_fixtures.dart';
 /// Saturday 14 November 2026, five to noon: the day of the screenshots.
 /// The status bar of the device says 12:00 (`tool/store_screenshots.sh`).
 final storeNow = DateTime(2026, 11, 14, 11, 55);
+
+/// The tournée [started] by « Commencer », as if it had begun at 10:30 and
+/// already held eleven dons and a free calendar: the band then reads « 1 h 25 » and
+/// « 11 dons · 137 € » rather than an empty tournée of a minute.
+Round storeRoundUnderWay(Round started) {
+  Donation cash(int euros) =>
+      Donation.paid(PaymentMethod.cash, valueOf(Amount.create(euros * 100)));
+  return Round.restore(
+    id: started.id,
+    sector: started.sector,
+    campaign: started.campaign,
+    startedAt: _today(10, 30).toUtc(),
+    housesVisited: 14,
+    donations: [
+      cash(10),
+      cash(20),
+      cash(10),
+      Donation.paid(PaymentMethod.cheque, valueOf(Amount.create(1500))),
+      cash(5),
+      cash(10),
+      const Donation.free(),
+      cash(20),
+      Donation.paid(PaymentMethod.card, valueOf(Amount.create(1200))),
+      cash(10),
+      cash(5),
+      cash(20),
+    ],
+  );
+}
 
 /// [hour]:[minute] on the day of the screenshots.
 DateTime _today(int hour, int minute) => DateTime(2026, 11, 14, hour, minute);
