@@ -121,7 +121,8 @@ from a CS page in « Tous les secteurs » (Terminer, then Démarrer; Couverture;
 #176 delivered 2026-11-29 (no screen): « Terminer » marks each campaign `endedAt`/`endedBy`; once ended, marks, tournées and dons
 refused and only admins with « Rues » change the setup; « Démarrer » needs the end; an admin with « Campagne » reopens; rules
 deployed 2026-11-29 (identical to `firestore.rules`); privacy sentence drafted for the user's review. Couverture mockups approved
-2026-11-29 (Hors CS in `rescueCentres/{key}/outside/{banId}`). Next #40 (also hides members' setup once ended), #177, #178 (mockups approved 2026-11-17), #177, #178.
+2026-11-29 (Hors CS in `rescueCentres/{key}/outside/{banId}`). #40 delivered 2026-11-29: the CS page (`CentreScreen`, `ReadCentre`, `CentreSeason`), « Terminer » / « Démarrer » / « Rouvrir »,
+Accueil « Campagne 2026 terminée », the new-year snackbar, members' setup entries hidden once ended; COUVERTURE left to #177. Next #177, #178 (mockups approved 2026-11-17), #177, #178.
 M12 planned 2026-11-17 (PLAN §5.23, #179–#181), **before** the rest of M6; #179 delivered 2026-11-27 (released in 0.26.0), its rules deployed 2026-11-29 (identical to `firestore.rules`); #190 (a visiting admin sees « Gérer l'immeuble » only with « Rues », « Corriger » and « Ignorer » only with « Campagne ») closed 2026-11-29. Roles: a super admin (global `admins` in an access
 list, written in the console only; no power over secteurs from it) names admins in the app, each admin holding per CS some of four permissions (Campagne, Secteurs, Équipes, Rues); security analysis
 recorded in PLAN §5.23 « Security » (the super admin stays anonymous, set up in the console only, nothing in the app
