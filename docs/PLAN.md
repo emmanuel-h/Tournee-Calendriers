@@ -1102,7 +1102,8 @@ Immeuble details fixed in T1.9 (`lib/presentation/building/`, `lib/ui/screens/bu
   in the status colours (↻ for « repasser »).
 - **Under the grid** (T1.18): « Gérer l'immeuble ▾ » next to « Repasser » (48 dp each; T1.20);
   one above the other, full width, when a large phone font no longer lets each label hold
-  on one line in half the width (#35).
+  on one line in half the width (#35). « Gérer l'immeuble » only for whoever prepares the
+  street; a visiting admin without « Rues » has « Repasser » alone, full width (5.23, #190).
   « Gérer l'immeuble » opens a menu sheet titled « Gérer l'immeuble » — a sheet like every
   other choice of the app, rows of 56 dp — with « Modifier les étages » (« Décrire
   l'immeuble » over the grid), « Modifier les portes » (its screen over the grid, back to it
@@ -2543,7 +2544,9 @@ deleted »** for its dons and money, and **#122** for the forgotten house only.
   receipts), then « ⚠ La liste des dons ne correspond plus aux totaux. » (amber block, `#FDF3DC`,
   `#D99A22`) when the list does not add up to the totals (computed, not stored), then « ✎ Corriger »
   (outlined pill, right). A corrected tournée carries « ✎ Corrigée le 15 nov. » under its line,
-  folded or not. Sent tournées only: « Pas encore envoyées » (5.16) have no « Corriger ».
+  folded or not. Sent tournées only: « Pas encore envoyées » (5.16) have no « Corriger ». A
+  visiting admin sees « Corriger » and « Ignorer » only with « Campagne », « Marquer une
+  maison » only with « Campagne » and « Rues » (5.23, #190).
   The footer becomes « Les dons ne sont jamais associés à une adresse. ».
 - **Who**: any active member of the secteur, or an admin (summaries carry no member, #145, so
   the rules cannot tell who validated it).
@@ -2878,8 +2881,8 @@ delivered, notes below):
   30 per query); « Nouveau code » and « Supprimer le secteur » with « Secteurs »; « Retirer »,
   « Accepter » / « Refuser » for a visitor, and « Rejoindre » of the banner with « Équipes »;
   « RUES » and the communes in Secteur, ✏ of a street and « Supprimer la rue » of an unreadable
-  one with « Rues » (or as a member). A visited secteur is forgotten (« Vous n'êtes plus
-  administrateur… ») once the server's admin document holds no permission in its CS.
+  one with « Rues » (or as a member); « Gérer l'immeuble » and Collecte's corrections in #190.
+  A visited secteur is forgotten (« Vous n'êtes plus administrateur… ») once the server's admin document holds no permission in its CS.
   Paramètres: « Administrateur » or « Super administrateur » under the identifier.
   « Supprimer le secteur 49 ? » (TeamDelete): « Tapez 49 pour confirmer », « Supprimer » off
   until the number is typed (spaces around it ignored).
@@ -2896,6 +2899,21 @@ delivered, notes below):
   pass for the user's document (`firebase/test/previous_app.test.mjs`).
 - **Privacy:** one sentence in « Compte » (`PRIVACY.md` and Confidentialité), for the user's
   review: an admin's name and CS are stored and readable by any account of the app.
+
+**Delivered in #190 (2026-11-29)**, the edit entry points left to a visiting admin, hidden (not
+greyed) as ✏ already was; no rules change (the rules already refused these writes, the phone
+rolled them back):
+
+- **Phone:** `canCorrectRoundsProvider` (an active member, or a visitor with « Campagne ») and
+  `canMarkForgottenHousesProvider` (that and `canPrepareStreetsProvider`: marking a forgotten
+  house writes the tournée and the street) beside `canPrepareStreetsProvider`.
+- **Immeuble grid:** « Gérer l'immeuble ▾ » with « Rues » (or as a member, or the phone's own
+  streets); without it « Repasser » alone, the full width. A house has no edit entry point
+  outside edit mode (✏): its tile opens only the status picker, during a tournée.
+- **Collecte:** « ✎ Corriger » and « Ignorer » with « Campagne » (or as a member),
+  « Marquer une maison » with « Campagne » and « Rues »; « ⚠ 1 maison à marquer » is still said.
+  « Corriger la tournée » and « Quelle maison ? » are reached only from these buttons (the app
+  has no deep link), so their routes are not guarded.
 
 **Delivered in #181 (T12.3, 2026-11-29)**, « Nouveau secteur » (CreateCentre mockup), no rules
 change; replaces the typed « Centre de secours » of 5.2:

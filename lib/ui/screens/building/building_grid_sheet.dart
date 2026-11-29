@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/street/building/dwelling.dart';
 import 'package:tournee_calendriers/domain/street/building/staircase_name.dart';
+import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
 import 'package:tournee_calendriers/presentation/building/building_grid_notifier.dart';
 import 'package:tournee_calendriers/presentation/building/building_grid_state.dart';
 import 'package:tournee_calendriers/presentation/house_sheet/house_sheet_state.dart';
@@ -83,8 +84,8 @@ Future<void> showForgottenDoorGrid(
 /// tournée » band shows above the header during one. The header counts
 /// the doors of the whole building; the staircase control shows when there
 /// are several.
-/// « Gérer l'immeuble » holds every change to the building itself. Works
-/// offline.
+/// « Gérer l'immeuble » holds every change to the building itself, shown
+/// only to whoever prepares the street (PLAN §5.23). Works offline.
 ///
 /// The sheet has its own `ScaffoldMessenger`, like the street screen: the
 /// snackbar of a door, and its « Annuler », goes away with the grid.
@@ -270,7 +271,12 @@ final class _BuildingGridSheetState extends ConsumerState<BuildingGridSheet>
             bottomNavigationBar: switch (state) {
               BuildingGridShown() when forgotten => null,
               BuildingGridShown() => _Actions(
-                onManage: () => unawaited(_manage(state)),
+                // Changing the building is preparing the street: a member,
+                // or an admin visiting with « Rues » in the secteur's CS
+                // (PLAN §5.23). Hidden otherwise, as ✏ of the street is.
+                onManage: ref.watch(canPrepareStreetsProvider)
+                    ? () => unawaited(_manage(state))
+                    : null,
                 onDetails: _openDetails,
               ),
               BuildingGridLoading() || BuildingGridGone() => null,
@@ -792,10 +798,14 @@ final class _DoorButton extends StatelessWidget {
 /// « Gérer l'immeuble ▾ » and « Repasser »: side by side, half the width
 /// each, when both labels hold on one line there; else one above the
 /// other, full width, so a large phone font never breaks a word (#35).
+/// « Repasser » alone, full width, for a visiting admin without « Rues »
+/// (#190).
 final class _Actions extends StatelessWidget {
   const _Actions({required this.onManage, required this.onDetails});
 
-  final VoidCallback onManage;
+  /// « Gérer l'immeuble »; null when the phone may not change the
+  /// building, and then « Repasser » takes the whole width alone.
+  final VoidCallback? onManage;
   final VoidCallback onDetails;
 
   static const _gap = 10.0;
@@ -814,26 +824,14 @@ final class _Actions extends StatelessWidget {
       ),
       textStyle: WidgetStatePropertyAll(AppTextStyles.segment),
     );
-    final manage = OutlinedButton(
-      key: const Key('grid.manage'),
-      style: style,
-      onPressed: onManage,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: _iconGap,
-        children: [
-          Flexible(child: Text(l10n.manageBuilding)),
-          // The ▾ after the label says a menu opens; decoration only.
-          const Icon(Icons.arrow_drop_down, size: AppSizes.gridButtonIcon),
-        ],
-      ),
-    );
     final details = OutlinedButton(
       key: const Key('grid.details'),
       style: style,
       onPressed: onDetails,
       child: Text(l10n.buildingDetails),
     );
+    // Promoted to a local: Dart only narrows a nullable field read once.
+    final onManage = this.onManage;
     // `SafeArea`: above the gesture bar of the phone.
     return SafeArea(
       top: false,
@@ -844,36 +842,78 @@ final class _Actions extends StatelessWidget {
           AppSizes.gutter,
           AppSizes.floatingBottom,
         ),
-        // `LayoutBuilder` gives the width the buttons share; the labels are
-        // measured in the phone's own text size before choosing the layout.
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final room = (constraints.maxWidth - _gap) / 2 - 2 * _padding;
-            final sideBySide =
-                _lineWidth(context, l10n.manageBuilding) +
-                        _iconGap +
-                        AppSizes.gridButtonIcon <=
-                    room &&
-                _lineWidth(context, l10n.buildingDetails) <= room;
-            return sideBySide
-                ? Row(
-                    key: const Key('grid.actions.row'),
-                    spacing: _gap,
-                    children: [
-                      Expanded(child: manage),
-                      Expanded(child: details),
-                    ],
-                  )
-                : Column(
-                    key: const Key('grid.actions.column'),
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: _gap,
-                    children: [manage, details],
-                  );
-          },
-        ),
+        // « Repasser » alone needs no layout choice: one line, or wrapped,
+        // the whole width.
+        child: onManage == null
+            ? details
+            : _ManageAndDetails(
+                manage: _manageButton(l10n, style, onManage),
+                details: details,
+              ),
       ),
+    );
+  }
+
+  Widget _manageButton(
+    AppLocalizations l10n,
+    ButtonStyle style,
+    VoidCallback onManage,
+  ) => OutlinedButton(
+    key: const Key('grid.manage'),
+    style: style,
+    onPressed: onManage,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: _iconGap,
+      children: [
+        Flexible(child: Text(l10n.manageBuilding)),
+        // The ▾ after the label says a menu opens; decoration only.
+        const Icon(Icons.arrow_drop_down, size: AppSizes.gridButtonIcon),
+      ],
+    ),
+  );
+}
+
+/// « Gérer l'immeuble » and « Repasser » side by side when both labels fit
+/// on one line, otherwise one under the other, full width.
+final class _ManageAndDetails extends StatelessWidget {
+  const _ManageAndDetails({required this.manage, required this.details});
+
+  final Widget manage;
+  final Widget details;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // `LayoutBuilder` gives the width the buttons share; the labels are
+    // measured in the phone's own text size before choosing the layout.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room =
+            (constraints.maxWidth - _Actions._gap) / 2 - 2 * _Actions._padding;
+        final sideBySide =
+            _lineWidth(context, l10n.manageBuilding) +
+                    _Actions._iconGap +
+                    AppSizes.gridButtonIcon <=
+                room &&
+            _lineWidth(context, l10n.buildingDetails) <= room;
+        return sideBySide
+            ? Row(
+                key: const Key('grid.actions.row'),
+                spacing: _Actions._gap,
+                children: [
+                  Expanded(child: manage),
+                  Expanded(child: details),
+                ],
+              )
+            : Column(
+                key: const Key('grid.actions.column'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: _Actions._gap,
+                children: [manage, details],
+              );
+      },
     );
   }
 

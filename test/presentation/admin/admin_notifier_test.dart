@@ -174,4 +174,116 @@ void main() {
       expect(container.read(canPrepareStreetsProvider), isTrue);
     });
   });
+
+  /// The phone of a member [status] in the 49, [grants] in the CS
+  /// Villefranche, the 49 open.
+  ProviderContainer openedAs(MemberStatus status, AdminGrants grants) {
+    final sector = summaryOf('t49', 49, status: status);
+    store = FakeMySectorsStore(
+      valueOf(MySectors.none.remember(sector).open(sector.id)),
+    );
+    admins = FakeAdminStatus(phoneGrants: grants);
+    return phone();
+  }
+
+  /// Every permission but [left] in the CS Villefranche.
+  AdminGrants allBut(Permission left) => grantsInVillefranche({
+    for (final permission in Permission.values)
+      if (permission != left) permission,
+  });
+
+  group('canCorrectRoundsProvider', () {
+    test('should let an active member correct, admin or not', () async {
+      final container = openedAs(MemberStatus.active, AdminGrants.none);
+      await pumpEventQueue();
+
+      expect(container.read(canCorrectRoundsProvider), isTrue);
+    });
+
+    test('should let an admin visiting correct with « Campagne »', () async {
+      final container = openedAs(
+        MemberStatus.visiting,
+        grantsInVillefranche({Permission.campaign}),
+      );
+      await pumpEventQueue();
+
+      expect(container.read(canCorrectRoundsProvider), isTrue);
+    });
+
+    test(
+      'should not let an admin visiting correct without « Campagne »',
+      () async {
+        final container = openedAs(
+          MemberStatus.visiting,
+          allBut(Permission.campaign),
+        );
+        await pumpEventQueue();
+
+        expect(container.read(canCorrectRoundsProvider), isFalse);
+      },
+    );
+
+    test('should not let an admin visiting correct with « Campagne » in '
+        'another CS only', () async {
+      final container = openedAs(
+        MemberStatus.visiting,
+        AdminGrants(
+          centres: {
+            valueOf(RescueCentre.create('CS Gleizé')).key: {
+              Permission.campaign,
+            },
+          },
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(container.read(canCorrectRoundsProvider), isFalse);
+    });
+  });
+
+  group('canMarkForgottenHousesProvider', () {
+    test('should let an active member mark a forgotten house', () async {
+      final container = openedAs(MemberStatus.active, AdminGrants.none);
+      await pumpEventQueue();
+
+      expect(container.read(canMarkForgottenHousesProvider), isTrue);
+    });
+
+    test('should let an admin visiting mark one with « Campagne » and '
+        '« Rues »', () async {
+      final container = openedAs(
+        MemberStatus.visiting,
+        grantsInVillefranche({Permission.campaign, Permission.streets}),
+      );
+      await pumpEventQueue();
+
+      expect(container.read(canMarkForgottenHousesProvider), isTrue);
+    });
+
+    test(
+      'should not let an admin visiting mark one without « Rues »',
+      () async {
+        final container = openedAs(
+          MemberStatus.visiting,
+          allBut(Permission.streets),
+        );
+        await pumpEventQueue();
+
+        expect(container.read(canMarkForgottenHousesProvider), isFalse);
+      },
+    );
+
+    test(
+      'should not let an admin visiting mark one without « Campagne »',
+      () async {
+        final container = openedAs(
+          MemberStatus.visiting,
+          allBut(Permission.campaign),
+        );
+        await pumpEventQueue();
+
+        expect(container.read(canMarkForgottenHousesProvider), isFalse);
+      },
+    );
+  });
 }

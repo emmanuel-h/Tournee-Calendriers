@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tournee_calendriers/domain/sector/member.dart';
+import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/street/building/dwelling.dart';
 import 'package:tournee_calendriers/domain/street/come_back.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
@@ -14,7 +17,11 @@ import 'package:tournee_calendriers/ui/app.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/theme/app_sizes.dart';
 
+import '../../domain/sector/my_sectors_fixtures.dart';
+import '../../domain/sector/sector_fixtures.dart' show grantsInVillefranche;
 import '../../support/building_fixtures.dart';
+import '../../support/fakes/fake_admin_status.dart';
+import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_street_repository.dart';
 import '../../support/results.dart';
 import '../../support/street_fixtures.dart';
@@ -377,6 +384,73 @@ void main() {
 
     expect(find.text('Modifier les portes'), findsOneWidget);
     expect(find.byKey(const ValueKey('doors.door.A1-11')), findsOneWidget);
+  });
+
+  group('an admin visiting the secteur (#190)', () {
+    final manage = find.byKey(const Key('grid.manage'));
+    final details = find.byKey(const Key('grid.details'));
+
+    /// The grid of the 8 on the phone of an admin visiting the 49, with
+    /// [permissions] in the CS Villefranche.
+    Future<void> openGridAsVisitor(
+      WidgetTester tester,
+      Set<Permission> permissions,
+    ) async {
+      usePhoneScreen(tester);
+      final visited = summaryOf('t49', 49, status: MemberStatus.visiting);
+      streets = FakeStreetRepository([_lilas]);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: fakePhone(
+            streets: streets,
+            mySectors: FakeMySectorsStore(
+              valueOf(MySectors.none.remember(visited).open(visited.id)),
+            ),
+            admins: FakeAdminStatus(
+              phoneGrants: grantsInVillefranche(permissions),
+            ),
+          ),
+          child: const TourneeApp(showGallery: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+      router.push<void>(AppRoutes.streetOf(_id)).ignore();
+      await tester.pumpAndSettle();
+      await tester.tap(_tile('8'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should offer « Gérer l\'immeuble » with « Rues » in the '
+        'secteur\'s CS', (tester) async {
+      await openGridAsVisitor(tester, {Permission.streets});
+
+      expect(manage, findsOneWidget);
+      expect(details, findsOneWidget);
+    });
+
+    testWidgets('should hide « Gérer l\'immeuble » without « Rues », '
+        '« Repasser » alone the full width', (tester) async {
+      await openGridAsVisitor(tester, {
+        Permission.campaign,
+        Permission.sectors,
+        Permission.teams,
+      });
+
+      expect(_count, findsOneWidget);
+      expect(manage, findsNothing);
+      expect(find.text("Gérer l'immeuble"), findsNothing);
+      expect(find.byKey(const Key('grid.actions.row')), findsNothing);
+      expect(find.byKey(const Key('grid.actions.column')), findsNothing);
+      final screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final detailsBox = tester.getRect(details);
+      expect(detailsBox.left, AppSizes.gutter);
+      expect(
+        detailsBox.width,
+        moreOrLessEquals(screenWidth - 2 * AppSizes.gutter),
+      );
+    });
   });
 
   testWidgets('should open the building own « Repasser », without a note, '

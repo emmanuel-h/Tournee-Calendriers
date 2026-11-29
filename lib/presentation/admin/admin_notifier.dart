@@ -48,15 +48,41 @@ final openSectorPermissionsProvider = Provider<Set<Permission>>((ref) {
   return ref.watch(adminProvider.select((grants) => grants.inCentre(centre)));
 });
 
-/// Whether the member on the phone prepares the streets shown (PLAN §5.14,
-/// §5.23): those of the phone when no secteur is open, and an active
-/// member's do; an admin who only visits the secteur needs « Rues » in its
-/// CS (« Modifier la rue »). A request still waiting is never the open
+/// Whether the member on the phone may do what [permission] covers in the
+/// open secteur: an active member does (as do the phone's own streets when
+/// no secteur is open); an admin who only visits the secteur needs
+/// [permission] in its CS. A request still waiting is never the open
 /// secteur.
-final canPrepareStreetsProvider = Provider<bool>((ref) {
+bool _mayAsMemberOr(Ref ref, Permission permission) {
   final visiting = ref.watch(
     currentSectorProvider.select((sector) => sector?.isVisiting ?? false),
   );
   if (!visiting) return true;
-  return ref.watch(openSectorPermissionsProvider).contains(Permission.streets);
-});
+  return ref.watch(openSectorPermissionsProvider).contains(permission);
+}
+
+/// Whether the member on the phone prepares the streets shown (PLAN §5.14,
+/// §5.23): those of the phone when no secteur is open, and an active
+/// member's do; an admin who only visits the secteur needs « Rues » in its
+/// CS (✏ of a street, « RUES », « Gérer l'immeuble »).
+final canPrepareStreetsProvider = Provider<bool>(
+  (ref) => _mayAsMemberOr(ref, Permission.streets),
+);
+
+/// Whether the member on the phone corrects the secteur's validated
+/// tournées (PLAN §5.20, §5.23): an active member does; an admin who only
+/// visits the secteur needs « Campagne » in its CS (« ✎ Corriger » and
+/// « Ignorer » in Collecte), as the rules decide.
+final canCorrectRoundsProvider = Provider<bool>(
+  (ref) => _mayAsMemberOr(ref, Permission.campaign),
+);
+
+/// Whether the member on the phone marks a house a correction left to
+/// mark (« Marquer une maison », PLAN §5.20): it changes both the tournée
+/// (« Campagne ») and the street (« Rues »), so a visiting admin needs
+/// both.
+final canMarkForgottenHousesProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(canCorrectRoundsProvider) &&
+      ref.watch(canPrepareStreetsProvider),
+);

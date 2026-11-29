@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/round/unsent_round.dart';
+import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
 import 'package:tournee_calendriers/presentation/collecte/collecte_notifier.dart';
 import 'package:tournee_calendriers/presentation/collecte/collecte_view.dart';
 import 'package:tournee_calendriers/ui/components/action_snack_bar.dart';
@@ -38,7 +39,8 @@ import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 /// liste des dons ne correspond plus aux totaux. » and « ✎ Corriger »;
 /// « ✎ Corrigée le 15 nov. » under a corrected one, and « ⚠ 1 maison à
 /// marquer » with « Marquer une maison » and « Ignorer » when a
-/// correction added dons.
+/// correction added dons. An admin visiting the secteur sees these
+/// buttons only with the permissions their writes need (#190).
 final class CollecteScreen extends ConsumerWidget {
   const CollecteScreen({super.key});
 
@@ -321,7 +323,11 @@ String collecteWhen(AppLocalizations l10n, DateTime start, DateTime end) {
 /// sent one, « Voir les 19 dons › » (when it kept some), « ⚠ La liste des
 /// dons ne correspond plus aux totaux. » (when it differs) and
 /// « ✎ Corriger ».
-final class _Detail extends StatelessWidget {
+///
+/// `Consumer`: « ✎ Corriger » shows only to whoever may correct the
+/// secteur's tournées (an active member, or an admin visiting with
+/// « Campagne », PLAN §5.23).
+final class _Detail extends ConsumerWidget {
   const _Detail({required this.round, required this.when, required this.sent});
 
   final CollecteRound round;
@@ -331,7 +337,7 @@ final class _Detail extends StatelessWidget {
   final bool sent;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final totals = round.totals;
@@ -417,7 +423,7 @@ final class _Detail extends StatelessWidget {
               ),
               child: AmberNote(l10n.collecteListDiffers),
             ),
-          if (sent)
+          if (sent && ref.watch(canCorrectRoundsProvider))
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, AppSizes.gutter, 12),
               child: Align(
@@ -447,7 +453,7 @@ final class _Detail extends StatelessWidget {
 
 /// « ⚠ 1 maison à marquer » (amber) under a sent tournée a correction left
 /// houses to mark on, with « Marquer une maison » (outlined) and
-/// « Ignorer » (muted text, asks nothing).
+/// « Ignorer » (muted text, asks nothing), each only for whoever may do it.
 final class _ToMark extends ConsumerWidget {
   const _ToMark({required this.round, required this.when});
 
@@ -458,6 +464,11 @@ final class _ToMark extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
+    // An admin visiting the secteur settles a house only with « Campagne »
+    // (and marks it only with « Rues » too, PLAN §5.23); the house to mark
+    // is said in any case.
+    final mayIgnore = ref.watch(canCorrectRoundsProvider);
+    final mayMark = ref.watch(canMarkForgottenHousesProvider);
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
       decoration: BoxDecoration(
@@ -489,38 +500,40 @@ final class _ToMark extends ConsumerWidget {
           ),
           // A `Wrap`: « Ignorer » goes under « Marquer une maison » when a
           // large phone font leaves no room beside it.
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              PillButton(
-                key: const Key('collecte.round.markHouse'),
-                label: l10n.collecteMarkHouse,
-                strong: true,
-                semanticsLabel: l10n.collecteMarkHouseSpoken(when),
-                onPressed: () => unawaited(_markHouse(context)),
-              ),
-              Semantics(
-                button: true,
-                label: l10n.collecteIgnoreSpoken(when),
-                excludeSemantics: true,
-                child: TextButton(
-                  key: const Key('collecte.round.ignore'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.muted,
-                    textStyle: AppTextStyles.pill,
+          if (mayIgnore)
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (mayMark)
+                  PillButton(
+                    key: const Key('collecte.round.markHouse'),
+                    label: l10n.collecteMarkHouse,
+                    strong: true,
+                    semanticsLabel: l10n.collecteMarkHouseSpoken(when),
+                    onPressed: () => unawaited(_markHouse(context)),
                   ),
-                  onPressed: () => unawaited(
-                    ref
-                        .read(collecteProvider.notifier)
-                        .ignoreForgottenHouse(round.id),
+                Semantics(
+                  button: true,
+                  label: l10n.collecteIgnoreSpoken(when),
+                  excludeSemantics: true,
+                  child: TextButton(
+                    key: const Key('collecte.round.ignore'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.muted,
+                      textStyle: AppTextStyles.pill,
+                    ),
+                    onPressed: () => unawaited(
+                      ref
+                          .read(collecteProvider.notifier)
+                          .ignoreForgottenHouse(round.id),
+                    ),
+                    child: Text(l10n.collecteIgnore),
                   ),
-                  child: Text(l10n.collecteIgnore),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

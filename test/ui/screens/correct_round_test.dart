@@ -13,7 +13,10 @@ import 'package:tournee_calendriers/domain/round/round_correction.dart';
 import 'package:tournee_calendriers/domain/round/round_id.dart';
 import 'package:tournee_calendriers/domain/round/round_summary.dart';
 import 'package:tournee_calendriers/domain/round/unsent_round.dart';
+import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
+import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/street/visit_status.dart';
 import 'package:tournee_calendriers/ui/app.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
@@ -22,6 +25,7 @@ import '../../application/use_cases/street_fixtures.dart';
 import '../../domain/round/round_fixtures.dart';
 import '../../domain/sector/my_sectors_fixtures.dart';
 import '../../domain/sector/sector_fixtures.dart';
+import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_open_round_store.dart';
 import '../../support/fakes/fake_round_ledger.dart';
@@ -72,11 +76,14 @@ void main() {
   late FakeStreetRepository streets;
 
   /// « Collecte 2026 » of the 49 on Léa's phone, Saturday in the ledger
-  /// ([summary] instead when given), the Rue des Lilas on the phone.
+  /// ([summary] instead when given), the Rue des Lilas on the phone. With
+  /// [visitorGrants], the phone is an admin's who only visits the 49,
+  /// holding those.
   Future<void> pumpCollecte(
     WidgetTester tester, {
     RoundSummary? summary,
     List<UnsentRound> unsent = const [],
+    AdminGrants? visitorGrants,
   }) async {
     tester.view
       ..physicalSize = const Size(393 * 3, 852 * 3)
@@ -92,11 +99,20 @@ void main() {
         overrides: fakePhone(
           streets: streets,
           mySectors: FakeMySectorsStore(
-            valueOf(MySectors.none.remember(sector49).open(sector49.id)),
+            valueOf(
+              MySectors.none
+                  .remember(
+                    visitorGrants == null
+                        ? sector49
+                        : summaryOf('t49', 49, status: MemberStatus.visiting),
+                  )
+                  .open(sector49.id),
+            ),
           ),
           sectors: FakeSectorRepository([team()]),
           ledger: ledger,
           rounds: FakeOpenRoundStore(null, unsent),
+          admins: FakeAdminStatus(phoneGrants: visitorGrants),
         ),
         child: const TourneeApp(showGallery: false),
       ),
@@ -214,6 +230,63 @@ void main() {
       expect(find.byKey(const Key('collecte.round.methods')), findsOneWidget);
       expect(find.byKey(const Key('collecte.round.correct')), findsNothing);
       expect(find.byKey(const Key('collecte.round.dons')), findsNothing);
+    });
+  });
+
+  group('Collecte, an admin visiting the secteur (#190)', () {
+    final correct = find.byKey(const Key('collecte.round.correct'));
+    final markHouse = find.byKey(const Key('collecte.round.markHouse'));
+    final ignore = find.byKey(const Key('collecte.round.ignore'));
+
+    testWidgets('should offer « ✎ Corriger », « Marquer une maison » and '
+        '« Ignorer » with « Campagne » and « Rues »', (tester) async {
+      await pumpCollecte(
+        tester,
+        visitorGrants: grantsInVillefranche({
+          Permission.campaign,
+          Permission.streets,
+        }),
+      );
+
+      expect(markHouse, findsOneWidget);
+      expect(ignore, findsOneWidget);
+      await unfold(tester);
+      expect(correct, findsOneWidget);
+    });
+
+    testWidgets('should hide « ✎ Corriger », « Marquer une maison » and '
+        '« Ignorer » without « Campagne », the house to mark still said', (
+      tester,
+    ) async {
+      await pumpCollecte(
+        tester,
+        visitorGrants: grantsInVillefranche({
+          Permission.sectors,
+          Permission.teams,
+          Permission.streets,
+        }),
+      );
+
+      expect(find.byKey(const Key('collecte.round.toMark')), findsOneWidget);
+      expect(markHouse, findsNothing);
+      expect(ignore, findsNothing);
+      await unfold(tester);
+      expect(find.byKey(const Key('collecte.round.methods')), findsOneWidget);
+      expect(find.byKey(const Key('collecte.round.dons')), findsOneWidget);
+      expect(correct, findsNothing);
+    });
+
+    testWidgets('should hide only « Marquer une maison » with « Campagne » '
+        'but not « Rues »', (tester) async {
+      await pumpCollecte(
+        tester,
+        visitorGrants: grantsInVillefranche({Permission.campaign}),
+      );
+
+      expect(markHouse, findsNothing);
+      expect(ignore, findsOneWidget);
+      await unfold(tester);
+      expect(correct, findsOneWidget);
     });
   });
 
