@@ -3,8 +3,9 @@
 // alone in the secteur's CS, by an admin holding every permission in
 // another CS, by the super admin holding the global permissions alone, by
 // an active member, by a signed-in stranger, and by the super admin
-// holding « Campagne » in the CS too (who alone reopens a year, #176). Allowed or refused as the
-// matrix says; one test per cell, each on a fresh team.
+// holding « Campagne » in the CS too (the global permissions adding
+// nothing to it). Allowed or refused as the matrix says; one test per
+// cell, each on a fresh team.
 //
 // The secteur is the 49 of the CS Villefranche (seedTeam). Holding a global
 // permission gives no power over a secteur (least privilege): the super
@@ -254,7 +255,19 @@ const matrix = [
         endedBy: deleteField(),
       });
     },
-    [N, N, N, N, N, N, N, N, Y]],
+    [Y, N, N, N, N, N, N, N, Y]],
+  ['add a street, the year ended',
+    async (uid) => {
+      await seed(env, campaignPath, endedCampaignDoc(manu));
+      return setDoc(doc(phoneOf(env, uid), `${streetsPath}/paix`), newStreetDoc());
+    },
+    [N, N, N, Y, N, N, N, N, N]],
+  ['rename a street, the year ended',
+    async (uid) => {
+      await seed(env, campaignPath, endedCampaignDoc(manu));
+      return updateDoc(doc(phoneOf(env, uid), `${streetsPath}/nationale`), { name: 'Rue Nationale Prolongée' });
+    },
+    [N, N, N, Y, N, N, N, N, N]],
   ['start the next campaign, the year ended',
     async (uid) => {
       await seed(env, campaignPath, endedCampaignDoc(manu));

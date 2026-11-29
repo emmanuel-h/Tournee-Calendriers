@@ -3,8 +3,9 @@
 // year (#176, PLAN §5.22), then the later campaign's document and the
 // copies of the current streets (a few per batch), then `currentCampaign`
 // moved forward with the join preview, then the past years no longer kept
-// deleted. The year ended keeps its setup editable and refuses its marks,
-// tournées and dons; the year left is frozen for everyone.
+// deleted. The year ended keeps its setup editable by the admins with
+// « Rues » alone and refuses its marks, tournées and dons; the year left is
+// frozen for everyone.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
@@ -20,13 +21,16 @@ import {
 } from 'firebase/firestore';
 import {
   activeMemberDoc,
+  adminDoc,
   at,
+  buildingEntry,
   campaignDoc,
   campaignPath,
   code,
   doorEntry,
   endedCampaignDoc,
   houseEntry,
+  housesPerWrite,
   lea,
   manu,
   newStreetDoc,
@@ -45,6 +49,7 @@ import {
   threePm,
   twoPm,
   updateFields,
+  writeInChunks,
 } from './support.mjs';
 
 let env;
@@ -383,12 +388,18 @@ describe('ending the year (#176)', () => {
 describe('reopening the year (#176)', () => {
   beforeEach(endCurrentYear);
 
+  it('should let an admin with « Campagne », member or not, reopen it', async () => {
+    await assertSucceeds(reopenYear(sam));
+  });
+
   it('should let the super admin holding « Campagne » in the CS reopen it', async () => {
     await assertSucceeds(reopenYear(manu));
   });
 
-  it('should refuse an admin with every permission in the CS, without the global « admins »', async () => {
-    await assertFails(reopenYear(sam));
+  it('should refuse an admin without « Campagne » in the CS', async () => {
+    await seed(env, 'admins/rose', adminDoc('Rose', { villefranche: ['sectors', 'teams', 'streets'] }));
+
+    await assertFails(reopenYear('rose'));
   });
 
   it('should refuse a member who is not an admin', async () => {
@@ -460,7 +471,7 @@ describe('a new secteur in a CS whose year is ended (#176)', () => {
   }
 });
 
-describe('a year ended (#176): the setup stays, the marks go', () => {
+describe('a year ended (#176): the setup stays with the admins, the marks go', () => {
   beforeEach(endCurrentYear);
 
   const nationale = (uid = lea) => doc(phoneOf(env, uid), `${streetsPath}/nationale`);
@@ -530,46 +541,148 @@ describe('a year ended (#176): the setup stays, the marks go', () => {
     );
   });
 
-  it('should let a member or an admin with « Rues » add a street and numbers', async () => {
-    await assertSucceeds(setDoc(doc(phoneOf(env, lea), `${streetsPath}/paix`), newStreetDoc()));
-    await assertSucceeds(
-      setDoc(doc(phoneOf(env, sam), `${streetsPath}/thizy`), newStreetDoc({ name: 'Rue de Thizy' })),
-    );
-    await assertSucceeds(updateFields(nationale(sam), [[['houses', '10'], houseEntry(10)]]));
+  // Each setup change, as the adapters write it on Rue Nationale (or a new
+  // street), by [uid]: an active member may no longer make it once the
+  // year is ended, an admin with « Rues » in the CS still does.
+  const setupChanges = [
+    ['add a street', (uid) => setDoc(doc(phoneOf(env, uid), `${streetsPath}/paix`), newStreetDoc())],
+    ['add numbers', (uid) => updateFields(nationale(uid), [[['houses', '10'], houseEntry(10)]])],
+    ['rename the street', (uid) => updateDoc(nationale(uid), { name: 'Rue Nationale Prolongée' })],
+    ['send the street to the Corbeille', (uid) => updateDoc(nationale(uid), { deletedAt: threePm, deletedBy: uid })],
+    [
+      'remove a number',
+      (uid) =>
+        updateFields(nationale(uid), [
+          [['houses', '4bis', 'deletedAt'], threePm],
+          [['houses', '4bis', 'deletedBy'], uid],
+        ]),
+    ],
+    [
+      'restore a number',
+      (uid) =>
+        updateFields(nationale(uid), [
+          [['houses', '14', 'deletedAt'], null],
+          [['houses', '14', 'deletedBy'], null],
+        ]),
+    ],
+    [
+      'renumber a house',
+      (uid) =>
+        updateFields(nationale(uid), [
+          [['houses', '4bis'], deleteField()],
+          [['houses', '4ter'], houseEntry(4, { sfx: 'ter', by: uid, at: threePm })],
+        ]),
+    ],
+    [
+      'purge a number past its 30 days',
+      async (uid) => {
+        await seed(env, `${streetsPath}/nationale`, streetDoc({
+          houses: { ...streetDoc().houses, 14: houseEntry(14, { deletedAt: at('2026-09-01T08:00:00Z'), deletedBy: lea }) },
+        }));
+        return updateFields(nationale(uid), [[['houses', '14'], deleteField()]]);
+      },
+    ],
+    [
+      'purge a street past its 30 days',
+      async (uid) => {
+        await seed(env, `${streetsPath}/ancienne`, newStreetDoc({ deletedAt: at('2026-09-01T08:00:00Z'), deletedBy: lea }));
+        return deleteDoc(doc(phoneOf(env, uid), `${streetsPath}/ancienne`));
+      },
+    ],
+    ['change its part', (uid) => updateDoc(nationale(uid), { part: { odd: 'none', even: 'all' } })],
+    [
+      'fill its shape',
+      async (uid) => {
+        await seed(env, `${streetsPath}/nationale`, streetDoc({ shape: [] }));
+        return updateDoc(nationale(uid), { shape: ['eguwGkrx[mQxH'] });
+      },
+    ],
+    [
+      'lay a house out as a building',
+      (uid) =>
+        updateFields(nationale(uid), [
+          ...mark('4bis', 'TO_DO', uid),
+          [['houses', '4bis', 'labelStyle'], 'FLOOR_AND_NUMBER'],
+          [['houses', '4bis', 'layout'], [{ esc: 'A', floor: 0, doors: ['01', '02'] }]],
+          [['houses', '4bis', 'dwellings', 'A0-01'], doorEntry()],
+          [['houses', '4bis', 'dwellings', 'A0-02'], doorEntry()],
+        ]),
+    ],
+    [
+      'turn a building back into a house',
+      (uid) =>
+        updateFields(nationale(uid), [
+          ...mark('8', 'TO_DO', uid),
+          [['houses', '8', 'labelStyle'], deleteField()],
+          [['houses', '8', 'layout'], deleteField()],
+          [['houses', '8', 'dwellings'], deleteField()],
+        ]),
+    ],
+    [
+      'say in the shared index the secteur holds the street',
+      (uid) =>
+        setDoc(
+          doc(phoneOf(env, uid), 'streetParts/69264_0420'),
+          { sector: 't49', parts: { t49: { number: 49, centreName: 'CS Villefranche', odd: 'all', even: 'all' } } },
+          { merge: true },
+        ),
+    ],
+  ];
+
+  for (const [change, run] of setupChanges) {
+    it(`should refuse an active member to ${change}`, async () => {
+      await assertFails(run(lea));
+    });
+
+    it(`should let an admin with « Rues » alone, outside the team, ${change}`, async () => {
+      await seed(env, 'admins/rose', adminDoc('Rose', { villefranche: ['streets'] }));
+
+      await assertSucceeds(run('rose'));
+    });
+
+    it(`should let a member who is an admin with « Rues » ${change}`, async () => {
+      await assertSucceeds(run(manu));
+    });
+
+    it(`should still let an active member ${change} once the year is reopened`, async () => {
+      await assertSucceeds(reopenYear(sam));
+
+      await assertSucceeds(run(lea));
+    });
+  }
+
+  it('should refuse an admin without « Rues » the setup', async () => {
+    await seed(env, 'admins/camille', adminDoc('Camille', { villefranche: ['campaign', 'sectors', 'teams'] }));
+
+    await assertFails(setupChanges[0][1]('camille'));
+    await assertFails(setupChanges[2][1]('camille'));
   });
 
-  it('should let them remove a number, rename and remove the street', async () => {
-    await assertSucceeds(
-      updateFields(nationale(), [
-        [['houses', '4bis', 'deletedAt'], threePm],
-        [['houses', '4bis', 'deletedBy'], lea],
-      ]),
-    );
-    await assertSucceeds(updateDoc(nationale(), { name: 'Rue Nationale Prolongée' }));
-    await assertSucceeds(updateDoc(nationale(), { deletedAt: threePm, deletedBy: lea }));
-  });
+  it('should accept full writes of the costliest houses from a member admin with « Rues »', async () => {
+    // Pins the cost of the dearest path (#70): a member whose year is
+    // ended, then the admin's grants read, for houses checked whole.
+    const costliest = (n) =>
+      buildingEntry({
+        n,
+        sfx: 'quinquies',
+        comeBack: '2026-10-24T18',
+        by: manu,
+        at: threePm,
+        tries: 3,
+        deletedAt: threePm,
+        deletedBy: manu,
+      });
+    const houses = {};
+    for (let n = 1; n <= 2 * housesPerWrite; n += 1) houses[`${n}quinquies`] = costliest(n);
+    const held = {};
+    for (let n = 1; n <= 1 + housesPerWrite; n += 1) held[`${n}quinquies`] = costliest(n);
+    const part = { odd: [1, 57], even: [2, 30] };
 
-  it('should let them change the part of a street', async () => {
-    await assertSucceeds(updateDoc(nationale(), { part: { odd: 'none', even: 'all' } }));
-  });
-
-  it('should let them lay a house out as a building, and a building back as a house', async () => {
     await assertSucceeds(
-      updateFields(nationale(), [
-        ...mark('4bis', 'TO_DO'),
-        [['houses', '4bis', 'labelStyle'], 'FLOOR_AND_NUMBER'],
-        [['houses', '4bis', 'layout'], [{ esc: 'A', floor: 0, doors: ['01', '02'] }]],
-        [['houses', '4bis', 'dwellings', 'A0-01'], doorEntry()],
-        [['houses', '4bis', 'dwellings', 'A0-02'], doorEntry()],
-      ]),
+      writeInChunks(doc(phoneOf(env, manu), `${streetsPath}/chunked`), newStreetDoc({ houses })),
     );
     await assertSucceeds(
-      updateFields(nationale(), [
-        ...mark('8', 'TO_DO'),
-        [['houses', '8', 'labelStyle'], deleteField()],
-        [['houses', '8', 'layout'], deleteField()],
-        [['houses', '8', 'dwellings'], deleteField()],
-      ]),
+      writeInChunks(doc(phoneOf(env, manu), `${streetsPath}/partly`), newStreetDoc({ houses: held, part })),
     );
   });
 

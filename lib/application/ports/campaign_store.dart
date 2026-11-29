@@ -11,9 +11,9 @@ enum CampaignFailure {
   /// network, every step of it (PLAN §5.10).
   noNetwork,
 
-  /// The server refused: only an admin with « Campagne » in the CS ends
-  /// or starts a campaign, and only the super admin reopens one (PLAN
-  /// §5.23); the phone no longer holds that.
+  /// The server refused: only an admin with « Campagne » in the CS ends,
+  /// reopens or starts a campaign (PLAN §5.22, §5.23); the phone no longer
+  /// holds that.
   notAdmin,
 }
 
@@ -33,7 +33,8 @@ enum CampaignFailure {
 abstract interface class CampaignStore {
   /// Ends the campaign [year] of [sector] (« Terminer 2026 », PLAN §5.22),
   /// recording that [by] did it, and when (the server's time): its marks,
-  /// tournées and dons are refused from then on, its setup stays editable.
+  /// tournées and dons are refused from then on, its setup stays editable
+  /// by the admins with « Rues » alone.
   /// Nothing changes when the secteur works on another year (another admin
   /// moved it meanwhile), or when [year] is ended already.
   Future<Result<void, CampaignFailure>> end(
@@ -42,8 +43,9 @@ abstract interface class CampaignStore {
     required MemberId by,
   });
 
-  /// Reopens the ended campaign [year] of [sector] (« Rouvrir 2026 », the
-  /// super admin only, PLAN §5.23): marking and tournées are open again.
+  /// Reopens the ended campaign [year] of [sector] (« Rouvrir 2026 », an
+  /// admin with « Campagne », PLAN §5.22): marking, tournées and the
+  /// members' setup are open again.
   /// Nothing changes when the secteur works on another year, or when
   /// [year] is not ended.
   Future<Result<void, CampaignFailure>> reopen(

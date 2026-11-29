@@ -250,7 +250,7 @@ abstract interface class SectorDirectory {
 
   /// Whether the campaign [year] of [sector] is ended (« Terminer 2026 »,
   /// PLAN §5.22), now and after each change: ended, then open again when
-  /// the super admin reopens it. Read from the phone's copy first, so an
+  /// an admin with « Campagne » reopens it. Read from the phone's copy first, so an
   /// offline start knows it; a campaign the member may not read, or that
   /// the phone never read, tells nothing.
   Stream<bool> watchCampaignEnded(SectorId sector, CampaignYear year);

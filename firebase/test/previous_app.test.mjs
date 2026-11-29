@@ -3,7 +3,8 @@
 // these rules are deployed, holds both global permissions and every
 // permission in their only CS (superAdminDoc), and nothing else. Each admin
 // write of that app must still pass for them (CLAUDE.md « Rules accept the
-// previous app »), and still be refused to an admin of another CS.
+// previous app »), and still be refused to an admin of another CS. So must
+// its members' setup of the streets while the year is not ended (#176).
 //
 // The other test files write as that app too, Manu holding the same
 // document; here are the admin flows end to end, in the adapters' order.
@@ -296,5 +297,30 @@ describe('the undo of « Restaurer », naming an admin as the remover', () => {
 
   it('should refuse an admin of another CS', async () => {
     await assertFails(undo(gael));
+  });
+});
+
+describe("a member's setup, as the previous app writes it on a year not ended", () => {
+  // The previous app knows nothing of an ended year (#176): its members
+  // prepare the streets as before, and it must still pass while the
+  // campaign runs (only an ended year keeps the setup to the admins).
+  const nationale = () => doc(phoneOf(env, lea), `${streetsPath}/nationale`);
+
+  it('should let a member add a street, numbers, rename, part and remove', async () => {
+    await assertSucceeds(setDoc(doc(phoneOf(env, lea), `${streetsPath}/paix`), newStreetDoc()));
+    await assertSucceeds(updateFields(nationale(), [[['houses', '10'], houseEntry(10)]]));
+    await assertSucceeds(updateDoc(nationale(), { name: 'Rue Nationale Prolongée' }));
+    await assertSucceeds(updateDoc(nationale(), { part: { odd: 'none', even: 'all' } }));
+    await assertSucceeds(updateDoc(nationale(), { deletedAt: twoPm, deletedBy: lea }));
+  });
+
+  it('should let a member say in the shared index the secteur holds a street', async () => {
+    await assertSucceeds(
+      setDoc(
+        doc(phoneOf(env, lea), 'streetParts/69264_0420'),
+        { sector: 't49', parts: { t49: { number: 49, centreName: 'CS Villefranche', odd: 'all', even: 'all' } } },
+        { merge: true },
+      ),
+    );
   });
 });

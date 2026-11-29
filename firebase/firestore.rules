@@ -920,9 +920,10 @@ service cloud.firestore {
     // door marked, the house marked, or laid out as a building (or back to
     // a single house). Once the campaign [year] is ended (#176, PLAN
     // §5.22), a mark is refused: a door, or a house whose layout does not
-    // change. Laying a building out stays allowed (the setup), whatever it
-    // writes of its own marks: it is to do itself (isBuilding), and so are
-    // the doors of a new layout.
+    // change. Laying a building out stays allowed to who writes the setup
+    // then (mayWriteStreets: an admin with « Rues »), whatever it writes
+    // of its own marks: it is to do itself (isBuilding), and so are the
+    // doors of a new layout.
     function isHouseEdit(sector, year, old, new) {
       let fields = new.diff(old).affectedKeys();
       return (fields.hasOnly(['deletedAt', 'deletedBy']) && isNumberRemoval(sector, new))
@@ -1022,10 +1023,25 @@ service cloud.firestore {
     // Whether the campaign [year] of [sector] is ended (#176, PLAN
     // §5.22): its CS ran « Terminer », and it holds who ended it and when.
     // Its marks, tournées and dons are then refused, its setup stays
-    // editable; « Démarrer » the next year needs it. A campaign stored
-    // before #176 never is.
+    // editable by the admins with « Rues » alone (mayWriteStreets);
+    // « Démarrer » the next year needs it. A campaign stored before #176
+    // never is.
     function isEnded(sector, year) {
       return 'endedAt' in get(campaignPath(sector, year)).data;
+    }
+
+    // Who writes the streets of the campaign [year] of [sector]: an
+    // active member while the year runs, or an admin with « Rues » in its
+    // CS. Once the year is ended (PLAN §5.22, decided 2026-11-29), only
+    // those admins: the season between is theirs to prepare the next
+    // year (a street added, renamed, to the Corbeille, numbers, a part, a
+    // shape, a building), and no one marks then (isHouseEdit). The
+    // member's case first: while the year runs, a member's write reads no
+    // `admins/{uid}`, as before. A campaign stored before #176 is never
+    // ended, so the previous app's members write as they did.
+    function mayWriteStreets(sector, year) {
+      return (isActiveMember(sector) && !isEnded(sector, year))
+        || mayIn(sector, 'streets');
     }
 
     // The mark of an end, exactly: when (the server's time: an end needs
@@ -1045,14 +1061,12 @@ service cloud.firestore {
         && isEndMark(after);
     }
 
-    // « Rouvrir 2026 » (#176, PLAN §5.23): the super admin (the global
-    // `admins`), holding « Campagne » in the secteur's CS too (a global
-    // permission gives no power over a secteur on its own), removes the
-    // mark of the end of the current campaign: the next year has not
-    // started then. Nothing else changes.
+    // « Rouvrir 2026 » (#176, PLAN §5.22): an admin with « Campagne » in
+    // the secteur's CS, who may end it, removes the mark of the end of the
+    // current campaign: the next year has not started then. Nothing else
+    // changes.
     function isCampaignReopening(sector, year, before, after) {
-      return holdsGlobal('admins')
-        && mayIn(sector, 'campaign')
+      return mayIn(sector, 'campaign')
         && year == string(get(sectorPath(sector)).data.currentCampaign)
         && 'endedAt' in before
         && after.diff(before).affectedKeys().hasOnly(['endedAt', 'endedBy'])
@@ -1257,12 +1271,15 @@ service cloud.firestore {
     }
 
     // A write of the index (FirestoreStreetPartIndex): one entry changes,
-    // the one of the secteur `sector` names, set or removed, by an active
-    // member of that secteur or an admin with « Rues » in its CS (or with
+    // the one of the secteur `sector` names, set or removed, by who writes
+    // that secteur's streets (mayWriteStreets: an active member while its
+    // year runs, an admin with « Rues » in its CS), as the street's own
+    // write that it follows (IndexedStreetRepository). An admin with
     // « Secteurs », deleting it, member or not, removes its entries; once
-    // it is gone, any admin of a CS may remove what is left, isLeftOver:
-    // setting an entry still needs the secteur, isSectorPartEntry). The rules cannot tell which key
-    // of a map a write changed, so the write names it in `sector`; any
+    // it is gone, any admin of a CS may remove what is left (isLeftOver:
+    // setting an entry still needs the secteur, isSectorPartEntry). The
+    // rules cannot tell which key of a map a write changed, so the write
+    // names it in `sector`; any
     // other key changing is refused. [before] is the `parts` stored ({}
     // for a new document). `parts` may be missing: removing an entry from
     // a street no secteur held yet makes a document without it.
@@ -1271,7 +1288,7 @@ service cloud.firestore {
         && isId(data.sector)
         && data.get('parts', {}) is map
         && data.get('parts', {}).diff(before).affectedKeys().hasOnly([data.sector])
-        && (isMemberOr(data.sector, 'streets')
+        && (mayWriteStreets(data.sector, string(get(sectorPath(data.sector)).data.currentCampaign))
           || mayIn(data.sector, 'sectors')
           || isLeftOver(data.sector))
         && (!(data.sector in data.get('parts', {}))
@@ -1386,13 +1403,16 @@ service cloud.firestore {
         match /streets/{street} {
           allow read: if isMemberOrReader(sector);
           // Previous campaigns are read-only (frozen, PLAN §5.10); a later
-          // one not yet started takes only the copies of an admin (#39).
-          allow create: if (isMemberOr(sector, 'streets')
-            && year == string(get(sectorPath(sector)).data.currentCampaign)
+          // one not yet started takes only the copies of an admin (#39);
+          // the current one, once ended, only the setup of an admin with
+          // « Rues » (mayWriteStreets). The year first: a copy into the
+          // next year reads no membership.
+          allow create: if (year == string(get(sectorPath(sector)).data.currentCampaign)
+            && mayWriteStreets(sector, year)
             && isNewStreet(request.resource.data))
             || isStreetCopy(sector, year, street, request.resource.data);
-          allow update: if (isMemberOr(sector, 'streets')
-            && year == string(get(sectorPath(sector)).data.currentCampaign)
+          allow update: if (year == string(get(sectorPath(sector)).data.currentCampaign)
+            && mayWriteStreets(sector, year)
             && (isStreetChange(sector, year, resource.data, request.resource.data)
               || isShapeFill(resource.data, request.resource.data)
               || isPartChange(resource.data, request.resource.data)))
@@ -1400,11 +1420,11 @@ service cloud.firestore {
           // A street goes to the Corbeille by an update. Hard deletion goes
           // with the secteur or a year (isGoneWithSectorOrYear), is an
           // unreadable street deleted by an admin with « Rues », or is the
-          // 30-day purge, which any active member's app makes, or an
-          // admin's with « Rues » (no server, PLAN §5.11).
+          // 30-day purge, which any active member's app makes while the
+          // year runs, or an admin's with « Rues » (no server, PLAN §5.11).
           allow delete: if isGoneWithSectorOrYear(sector, year)
-            || (isMemberOr(sector, 'streets')
-              && year == string(get(sectorPath(sector)).data.currentCampaign)
+            || (year == string(get(sectorPath(sector)).data.currentCampaign)
+              && mayWriteStreets(sector, year)
               && (mayIn(sector, 'streets') || isPastRetention(resource.data)));
         }
 
