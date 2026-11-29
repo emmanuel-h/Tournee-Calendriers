@@ -824,6 +824,7 @@ void main() {
           activeMembers: 1,
           pendingRequests: 0,
           callerIsActive: true,
+          campaignEnded: true,
         ),
       ];
 
@@ -836,6 +837,43 @@ void main() {
 
       expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);
       expect(campaigns.steps, contains('switchTo t12 2027'));
+    });
+
+    test('should end and reopen a year with the bound directory, account '
+        'and campaigns', () async {
+      SectorOverview overview({required bool ended}) => SectorOverview(
+        id: sector12.id,
+        number: sector12.number,
+        centre: csVillefranche,
+        campaign: campaign2026,
+        activeMembers: 1,
+        pendingRequests: 0,
+        callerIsActive: true,
+        campaignEnded: ended,
+      );
+      sectorDirectory.overviews = [overview(ended: false)];
+
+      valueOf(
+        await container.read(endCampaignProvider)(csVillefranche, campaign2026),
+      );
+      sectorDirectory.overviews = [overview(ended: true)];
+      valueOf(
+        await container.read(reopenCampaignProvider)(
+          csVillefranche,
+          campaign2026,
+        ),
+      );
+
+      expect(campaigns.steps, ['end t12 2026 by uid-lea', 'reopen t12 2026']);
+    });
+
+    test('should tell a campaign is ended from the bound directory', () async {
+      final heard = container
+          .read(watchCampaignEndedProvider)(sector49.id, campaign2026)
+          .first;
+      sectorDirectory.hearCampaignEnded(sector49.id, campaign2026, true);
+
+      expect(await heard, isTrue);
     });
 
     test('should move one secteur with the bound campaigns', () async {
@@ -935,7 +973,8 @@ void main() {
       ];
 
       expect(
-        valueOf(await container.read(readCentreYearProvider)(csVillefranche)),
+        valueOf(await container.read(readCentreYearProvider)(csVillefranche))
+            ?.year,
         campaign2027,
       );
       expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);

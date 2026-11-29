@@ -4,18 +4,24 @@ import 'package:tournee_calendriers/application/ports/campaign_store.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_retention.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
+import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_layout.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_document_mapper.dart';
 
-/// The [CampaignStore] over Firestore (PLAN §5.10, §6.2): what an admin's
-/// phone writes to start a new campaign. Everything is read from the
-/// server (`Source.server`) and written in batches that are awaited, so
-/// offline it fails at once instead of waiting in Firestore's queue, and a
-/// step done is on the server before the next one starts.
+/// The [CampaignStore] over Firestore (PLAN §5.10, §5.22, §6.2): what an
+/// admin's phone writes to end a year and start a new campaign.
+/// Everything is read from the server (`Source.server`) and written in
+/// batches or transactions that are awaited, so offline it fails at once
+/// instead of waiting in Firestore's queue, and a step done is on the
+/// server before the next one starts.
 ///
+/// - **The end** and **the reopening** are a transaction each: it reads
+///   the secteur and its current campaign, so a secteur another admin
+///   moved meanwhile, or a year ended (or reopened) already, is left as it
+///   is; the end is stamped with the server's time, which the rules check.
 /// - **Copies** go [copiesPerBatch] at a time: the security rules check
 ///   each copy against its street of the current campaign, one document
 ///   read per copy, and a batch may read at most 20 documents
@@ -43,6 +49,51 @@ final class FirestoreCampaignStore implements CampaignStore {
   static const _server = GetOptions(source: Source.server);
 
   final FirebaseFirestore _db;
+
+  @override
+  Future<Result<void, CampaignFailure>> end(
+    SectorId sector,
+    CampaignYear year, {
+    required MemberId by,
+  }) => _asked(
+    () => _db.runTransaction<void>((transaction) async {
+      final campaign = await _currentIn(transaction, sector, year);
+      if (campaign == null || isCampaignEndedIn(campaign.data)) return;
+      transaction.update(campaign.ref, campaignEndFields(by));
+    }),
+  );
+
+  @override
+  Future<Result<void, CampaignFailure>> reopen(
+    SectorId sector,
+    CampaignYear year,
+  ) => _asked(
+    () => _db.runTransaction<void>((transaction) async {
+      final campaign = await _currentIn(transaction, sector, year);
+      if (campaign == null || !isCampaignEndedIn(campaign.data)) return;
+      transaction.update(campaign.ref, campaignReopenFields());
+    }),
+  );
+
+  /// The campaign [year] of [sector] as [transaction] reads it, when the
+  /// secteur still works on it; null otherwise (deleted, moved on, the
+  /// campaign missing).
+  Future<
+    ({DocumentReference<Map<String, dynamic>> ref, Map<String, Object?> data})?
+  >
+  _currentIn(
+    Transaction transaction,
+    SectorId sector,
+    CampaignYear year,
+  ) async {
+    final sectorData = (await transaction.get(
+      FirestoreLayout.sector(_db, sector),
+    )).data();
+    if (currentCampaignOf(sectorData) != year) return null;
+    final ref = FirestoreLayout.campaignOf(_db, sector, year);
+    final data = (await transaction.get(ref)).data();
+    return data == null ? null : (ref: ref, data: data);
+  }
 
   @override
   Future<Result<List<Street>, CampaignFailure>> streetsOf(

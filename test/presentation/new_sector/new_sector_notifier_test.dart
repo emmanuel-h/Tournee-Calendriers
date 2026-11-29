@@ -781,6 +781,7 @@ void main() {
       expect(created.members.single.name, nameOf('Manu'));
       expect(created.communes, [villefrancheCommune]);
       expect(store.mySectors.currentId, created.id);
+      expect(sectors.addedEnded, [false]);
     });
 
     test('should create it in the year of the CS', () async {
@@ -806,6 +807,37 @@ void main() {
         sectors.added.single.currentCampaign,
         valueOf(CampaignYear.create(2027)),
       );
+      expect(sectors.addedEnded, [false]);
+    });
+
+    test('should create it ended in a CS whose year is ended', () async {
+      directory.overviews = [
+        SectorOverview(
+          id: SectorId('s12'),
+          number: number12,
+          centre: csVillefranche,
+          campaign: valueOf(CampaignYear.create(2027)),
+          activeMembers: 1,
+          pendingRequests: 0,
+          callerIsActive: false,
+          campaignEnded: true,
+        ),
+      ];
+      await open(name: nameOf('Manu'));
+      await fill();
+
+      expect(
+        state().centreYear,
+        CentreYearOfCentre(valueOf(CampaignYear.create(2027)), ended: true),
+      );
+      expect(state().campaignEnded, isTrue);
+      await form().create();
+
+      expect(
+        sectors.added.single.currentCampaign,
+        valueOf(CampaignYear.create(2027)),
+      );
+      expect(sectors.addedEnded, [true]);
     });
 
     test('should create it in the year typed', () async {
@@ -986,8 +1018,13 @@ void main() {
         of2026,
         isNot(CentreYearOfCentre(valueOf(CampaignYear.create(2027)))),
       );
+      expect(of2026, isNot(CentreYearOfCentre(campaign2026, ended: true)));
       expect(of2026, isNot(const CentreYearOpen()));
       expect(of2026.toString(), 'CentreYearOfCentre(2026)');
+      expect(
+        CentreYearOfCentre(campaign2026, ended: true).toString(),
+        'CentreYearOfCentre(2026, ended)',
+      );
     });
 
     test('should equal checks of a new centre with the same centre only', () {

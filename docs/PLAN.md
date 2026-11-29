@@ -1451,7 +1451,8 @@ admin » for « Nouveau code », « Retirer », « Supprimer » and the campaign
   - a thin wrapper, `StartCampaign(centre, year)`: every secteur of the centre (read from the
     server, matched by station key) through `RollOverSector`, one after the other, only when they
     all work on the same year (`commonCampaignOf`, domain); otherwise nothing is done
-    (`mixedYears`).
+    (`mixedYears`). **Changed by #176 (5.22):** only once the year left is ended, and the
+    secteurs already on the new year are left out (`refusalToStart`).
   - **Phones follow:** each secteur of the phone that is not a request listens to its
     `currentCampaign` (`WatchCampaign`) and moves the phone's `SectorSummary` forward, never back
     (`FollowCampaign`, `SectorSummary.followedTo`); the streets, the Collecte and the offline
@@ -2687,7 +2688,7 @@ stays on the phone, without house or time »** for the time of the tournée only
     pour le retirer de la tournée si la maison n'est finalement pas faite ; il l'oublie dès que la
     tournée est validée et ne l'envoie jamais. », drafted for the user's review.
 
-### 5.22 Centre de secours: the CS page (M6, to build)
+### 5.22 Centre de secours: the CS page (M6, to build; the year's end delivered in #176)
 
 Decided with the user 2026-11-17 (ASCII in the terminal, then mockups AllTournees, Centre, CentreEnd, CentreEnded, CentreStart, RunEnded, RunNewYear, approved the same day). Admins
 only (5.12). A centre de secours runs **one campaign year for all its secteurs**: they start and
@@ -2745,6 +2746,32 @@ end together, so no secteur is ever on another year than its CS.
   Editing inside one secteur stays on its Secteur screen.
 - **Accepted risk (#39):** the houses inside a copied street are not checked one by one by the
   rules (admins only).
+- **Delivered in #176 (T6.4, no screen; the CS page and Accueil's line are #40):**
+  - **Domain:** `CampaignState` (a year and whether it is ended); in `campaign_roll_over.dart`,
+    over the campaigns of a CS's secteurs: `centreCampaignOf` (the year they all work on, ended
+    once every one is), `refusalToEnd` (no secteur, mixed years, another year than the one
+    asked), `refusalToStart` (no secteur, mixed years, an earlier year, not ended; the secteurs
+    already on the new year are left out, so a cut-off « Démarrer » finishes), `refusalToReopen`
+    (no secteur, a later year started, none ended).
+  - **Application:** `EndCampaign(centre, year)` ends each secteur of the CS not ended yet,
+    recording who (`CampaignStore.end`, resumable); `ReopenCampaign(centre, year)` reopens those
+    that have it ended (`CampaignStore.reopen`); `StartCampaign` now rolls each secteur over from
+    its own year, only once the year left is ended for all (`notEnded` otherwise; the old
+    `mixedYears` refusal of « some already on the new year » is gone). `SectorOverview` tells
+    `campaignEnded`; `ReadCentreYear` gives the CS's `CampaignState`, and « Nouveau secteur »
+    creates the secteur's first campaign ended in an ended CS (`CreateSector(campaignEnded:)`,
+    `SectorRepository.add(campaignEnded:)`), the screen unchanged. `WatchCampaignEnded` follows
+    one campaign; `openCampaignEndedProvider` (presentation) tells whether the open secteur's
+    year is ended, from the phone's copy first, for #40.
+  - **Data:** `endedAt` (the server's time) and `endedBy` on `campaigns/{year}` (§6.2).
+  - **Rules:** an end by « Campagne », a reopening by the holder of `admins` with « Campagne »
+    in the CS; once ended no mark, tournée, correction or don, the setup still written;
+    « Démarrer » only once ended (§8.2 « The end of a year »).
+  - **Decided while building:** who may change the setup once ended stays as before (an active
+    member, or an admin with « Rues »): the rules have no way to tell a setup change made in
+    the season between from one made during it, and refusing members would need a screen. A
+    tournée already open on a phone when the year ends is refused at « Valider » and shows
+    refused in Collecte (5.16).
 
 ### 5.23 Rôles et permissions (M12, to build before §5.22)
 
@@ -3951,7 +3978,10 @@ sectors/{sectorId}
                                                     rename, the secteur); a free name or one's
                                                     own may be asked by anyone signed in
   campaigns/{year}                                ← one per year: 2026, 2027…
-      startedAt, previousYear: null | 2026
+      startedAt, previousYear: null | 2026,
+      endedAt: time, endedBy: uid                 ← #176 (5.22): set by « Terminer » (the server's
+                                                    time, who), removed by « Rouvrir »; absent =
+                                                    the year runs (every campaign before #176)
     streets/{streetId}
       name, communeName, communeCode, banId,
       shape: ["<encoded polyline>", …],           ← one per OSM road, simplified, ≈ 1 KB a street;
@@ -4051,6 +4081,15 @@ a street in the Corbeille; same id, name, commune, BAN id, shape, part, numbers 
 and buildings, through `House.unmarked` and `Building.unmarked`; no Corbeille), `CampaignYear.next`
 (refused after 2099), and `yearsToDeleteAtRollOver` over the secteur's `CampaignRecord`s (each year
 and whether it had a validated tournée), which keeps only the latest year with one.
+
+Ending a year (#176, `EndCampaign` → `CampaignStore.end`) is one transaction per secteur of the
+CS: it reads the secteur and its current campaign, and adds `endedAt` (the server's time) and
+`endedBy` to `campaigns/{year}` unless the secteur moved meanwhile or the year is ended already;
+`ReopenCampaign` → `CampaignStore.reopen` removes both the same way. A secteur created in a CS
+whose year is ended writes its first campaign with both, in the creation's transaction. A
+roll-over starts only once the year left is ended (the rules check it too). Phones follow the end
+of their open secteur's campaign from the campaign document (`watchCampaignEnded`, from the
+phone's copy first); « Tous les secteurs » reads each secteur's current campaign with it.
 
 Why houses are a map inside the street document and not one document each:
 
@@ -4584,6 +4623,29 @@ Rules fixed in T2.4 (`firebase/firestore.rules`, emulator tests in `firebase/tes
   « numéros en plus », a tournée validated, a correction of #168), for members and admins alike;
   a copy into it, or into the current campaign, is refused. What the previous app writes on the
   current campaign is unchanged. Measured in the emulator: 17 copies in one batch pass, 18 do not.
+- **The end of a year** (#176, 5.22; tests `firebase/test/campaigns.test.mjs` and the
+  permission matrix). `campaigns/{year}` takes an `update` now, of `endedAt` and `endedBy` only:
+  - **end** (`isCampaignEnd`): an admin with « Campagne » in the CS, on the current campaign,
+    not ended yet, adds both, `endedAt` = `request.time` (the server's time, the end needs the
+    network) and `endedBy` = the caller;
+  - **reopen** (`isCampaignReopening`): the holder of the global `admins` who also holds
+    « Campagne » in the CS (a global permission gives no power over a secteur alone) removes
+    both from the current campaign; once the next year has started, the year is no longer
+    current and stays frozen;
+  - a new secteur's first campaign may be created ended by its creator (`endedAt` =
+    `request.time`, `endedBy` = the caller; the rules cannot read the CS's other secteurs, the
+    app tells);
+  - **once ended** (`isEnded`, one more document read): a mark is refused (a house whose layout
+    does not change, a door, a building's own « repasser », a calendar more or less, an undo of
+    a mark), and so are a tournée validated, corrected or its forgotten house settled; the setup
+    stays (a street added, renamed, to the Corbeille, numbers added, removed, restored,
+    renamed, purged, a part changed, a shape filled, a building laid out or back to a house,
+    whatever it writes of its own marks: it is to do itself). A house renumbered is written
+    whole and is not told from a mark: accepted (members and admins with « Rues » only).
+  - **« Démarrer » needs the end**: `isNextCampaign` and `isCampaignStart` want the current
+    campaign ended (the copies need the next campaign, so they follow). A campaign stored
+    before #176 has no end: the previous app's marks, tournées and secteurs pass unchanged; its
+    `StartCampaign` had no screen, so it never sent a start.
 - **Communes** (#78): a new secteur must hold `communes`, a list of 1 to 50 entries; the first
   entry is checked whole (`code` an INSEE code, `name` trimmed, not blank, ≤ 100, `lat` / `lon`
   in range or both null, nothing else), the others only counted. Any active member or admin

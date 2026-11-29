@@ -68,14 +68,19 @@ abstract interface class SectorRepository {
   /// Stores [sector], just created with `Sector.createdBy`, with what
   /// makes it findable: its join code and the reservation of its number in
   /// its centre de secours, and its creator's name held in it (#148), all
-  /// or nothing.
+  /// or nothing. Its first campaign is stored ended when [campaignEnded]
+  /// says so: a secteur created in a CS whose year is ended follows the CS
+  /// (PLAN §5.22).
   ///
   /// Fails with [AddSectorFailure.alreadyExists] when the number is taken
   /// in that centre, even by someone creating it at the same second
   /// (PLAN §6.2), with [AddSectorFailure.noNetwork] offline, and with
   /// [AddSectorFailure.notAdmin] when the server says the creator is not
   /// an admin.
-  Future<Result<Sector, AddSectorFailure>> add(Sector sector);
+  Future<Result<Sector, AddSectorFailure>> add(
+    Sector sector, {
+    bool campaignEnded = false,
+  });
 
   /// Stores [change], which turned the stored secteur into [sector], and
   /// returns the secteur as stored.

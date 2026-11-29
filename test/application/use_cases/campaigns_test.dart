@@ -28,12 +28,13 @@ CampaignYear _year(int value) => valueOf(CampaignYear.create(value));
 final _csGleize = valueOf(RescueCentre.create('CS Gleizé'));
 
 /// A secteur of [centre] (the CS Villefranche by default) on [campaign],
-/// as « Tous les secteurs » lists it.
+/// ended unless [ended] says, as « Tous les secteurs » lists it.
 SectorOverview _overview(
   String id,
   int number,
   int campaign, {
   RescueCentre? centre,
+  bool ended = true,
 }) => SectorOverview(
   id: SectorId(id),
   number: valueOf(SectorNumber.create(number)),
@@ -42,6 +43,7 @@ SectorOverview _overview(
   activeMembers: 2,
   pendingRequests: 0,
   callerIsActive: false,
+  campaignEnded: ended,
 );
 
 /// Rue Gambetta, in the Corbeille since Paul deleted it.
@@ -237,12 +239,46 @@ void main() {
     test('should refuse a centre whose secteurs are on different years, '
         'and do nothing', () async {
       directory.overviews = [
-        _overview('t49', 49, 2027),
+        _overview('t49', 49, 2025),
         _overview('t12', 12, 2026),
       ];
 
       expect(failureOf(await start(2027)), StartCampaignFailure.mixedYears);
       expect(store.steps, isEmpty);
+    });
+
+    test('should refuse a year not ended for every secteur, and do '
+        'nothing', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2026),
+        _overview('t12', 12, 2026, ended: false),
+      ];
+
+      expect(failureOf(await start(2027)), StartCampaignFailure.notEnded);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should finish a start cut off: the secteurs on the new year only '
+        'drop their past years', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2027, ended: false),
+        _overview('t12', 12, 2026),
+      ];
+      store.campaigns[s49] = [
+        _record(2026, validated: true),
+        _record(2027, validated: false),
+      ];
+
+      valueOf(await start(2027));
+
+      expect(store.steps, [
+        'campaignsOf t49',
+        'streetsOf t12 2026',
+        'writeCopies t12 2026→2027',
+        'switchTo t12 2027',
+        'campaignsOf t12',
+        'delete t12 [2026]',
+      ]);
     });
 
     test('should refuse a centre without secteur', () async {
@@ -305,6 +341,294 @@ void main() {
         expect(store.steps.last, 'switchTo t12 2027');
       });
     }
+  });
+
+  group('EndCampaign', () {
+    late FakeSectorDirectory directory;
+    late FakeMemberAccount account;
+    late FakeCampaignStore store;
+
+    setUp(() {
+      directory = FakeSectorDirectory()
+        ..overviews = [
+          _overview('t49', 49, 2026, ended: false),
+          _overview('g3', 3, 2026, centre: _csGleize, ended: false),
+          _overview('t12', 12, 2026, ended: false),
+        ];
+      account = FakeMemberAccount(signedInMember: samId);
+      store = FakeCampaignStore();
+    });
+
+    Future<Result<void, EndCampaignFailure>> end(
+      int year, {
+      RescueCentre? centre,
+    }) => EndCampaign(directory, account, store)(
+      centre ?? csVillefranche,
+      _year(year),
+    );
+
+    test('should end the year of each secteur of the centre in turn, as '
+        'the admin, the others left alone', () async {
+      valueOf(await end(2026));
+
+      expect(store.steps, [
+        'end t49 2026 by uid-sam',
+        'end t12 2026 by uid-sam',
+      ]);
+      expect(directory.allAsked, [samId]);
+      expect(directory.allCentresAsked, [
+        {csVillefranche.key},
+      ]);
+    });
+
+    test('should find the centre however its name is written', () async {
+      valueOf(
+        await end(
+          2026,
+          centre: valueOf(RescueCentre.create('CS de Villefranche')),
+        ),
+      );
+
+      expect(store.steps, contains('end t12 2026 by uid-sam'));
+    });
+
+    test('should end only the secteurs not ended yet: an end cut off is '
+        'finished', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2026),
+        _overview('t12', 12, 2026, ended: false),
+      ];
+
+      valueOf(await end(2026));
+
+      expect(store.steps, ['end t12 2026 by uid-sam']);
+    });
+
+    test('should refuse another year than the centre\'s, and do '
+        'nothing', () async {
+      expect(failureOf(await end(2025)), EndCampaignFailure.otherYear);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should refuse secteurs on different years, and do nothing', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2027, ended: false),
+        _overview('t12', 12, 2026),
+      ];
+
+      expect(failureOf(await end(2026)), EndCampaignFailure.mixedYears);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should refuse a centre without secteur', () async {
+      final failure = failureOf(
+        await end(2026, centre: valueOf(RescueCentre.create('CS Anse'))),
+      );
+
+      expect(failure, EndCampaignFailure.noSector);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should sign in first when the phone has no account yet', () async {
+      account = FakeMemberAccount(nextMember: samId);
+
+      valueOf(await end(2026));
+
+      expect(account.signInCalls, 1);
+      expect(store.steps.first, 'end t49 2026 by uid-sam');
+    });
+
+    test('should fail without network when the phone cannot sign in', () async {
+      account = FakeMemberAccount();
+
+      expect(failureOf(await end(2026)), EndCampaignFailure.noNetwork);
+      expect(directory.allAsked, isEmpty);
+    });
+
+    test('should fail without network when the secteurs cannot be '
+        'listed', () async {
+      directory.offline = true;
+
+      expect(failureOf(await end(2026)), EndCampaignFailure.noNetwork);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should fail when the server refuses the phone the secteurs of '
+        'the centre', () async {
+      directory.notAdmin = true;
+
+      expect(failureOf(await end(2026)), EndCampaignFailure.notAdmin);
+      expect(store.steps, isEmpty);
+    });
+
+    for (final (failure, expected) in [
+      (CampaignFailure.noNetwork, EndCampaignFailure.noNetwork),
+      (CampaignFailure.notAdmin, EndCampaignFailure.notAdmin),
+    ]) {
+      test('should stop at the secteur cut off with ${failure.name}, the '
+          'ones before it ended', () async {
+        store.failures['end t49 2026 by uid-sam'] = failure;
+
+        expect(failureOf(await end(2026)), expected);
+        expect(store.steps, ['end t49 2026 by uid-sam']);
+      });
+    }
+  });
+
+  group('ReopenCampaign', () {
+    late FakeSectorDirectory directory;
+    late FakeMemberAccount account;
+    late FakeCampaignStore store;
+
+    setUp(() {
+      directory = FakeSectorDirectory()
+        ..overviews = [
+          _overview('t49', 49, 2026),
+          _overview('g3', 3, 2026, centre: _csGleize),
+          _overview('t12', 12, 2026),
+        ];
+      account = FakeMemberAccount(signedInMember: manuId);
+      store = FakeCampaignStore();
+    });
+
+    Future<Result<void, ReopenCampaignFailure>> reopen(
+      int year, {
+      RescueCentre? centre,
+    }) => ReopenCampaign(directory, account, store)(
+      centre ?? csVillefranche,
+      _year(year),
+    );
+
+    test('should reopen the year of each secteur of the centre in turn, '
+        'the others left alone', () async {
+      valueOf(await reopen(2026));
+
+      expect(store.steps, ['reopen t49 2026', 'reopen t12 2026']);
+      expect(directory.allAsked, [manuId]);
+      expect(directory.allCentresAsked, [
+        {csVillefranche.key},
+      ]);
+    });
+
+    test('should find the centre however its name is written', () async {
+      valueOf(
+        await reopen(
+          2026,
+          centre: valueOf(RescueCentre.create('CS de Villefranche')),
+        ),
+      );
+
+      expect(store.steps, contains('reopen t12 2026'));
+    });
+
+    test('should reopen only the secteurs that have it ended', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2026, ended: false),
+        _overview('t12', 12, 2026),
+      ];
+
+      valueOf(await reopen(2026));
+
+      expect(store.steps, ['reopen t12 2026']);
+    });
+
+    test('should leave a secteur on an earlier year alone', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2025),
+        _overview('t12', 12, 2026),
+      ];
+
+      valueOf(await reopen(2026));
+
+      expect(store.steps, ['reopen t12 2026']);
+    });
+
+    test('should refuse once a secteur is on the next year, and do '
+        'nothing', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2027, ended: false),
+        _overview('t12', 12, 2026),
+      ];
+
+      expect(
+        failureOf(await reopen(2026)),
+        ReopenCampaignFailure.nextYearStarted,
+      );
+      expect(store.steps, isEmpty);
+    });
+
+    test('should refuse a year no secteur has ended', () async {
+      directory.overviews = [_overview('t49', 49, 2026, ended: false)];
+
+      expect(failureOf(await reopen(2026)), ReopenCampaignFailure.notEnded);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should refuse a centre without secteur', () async {
+      final failure = failureOf(
+        await reopen(2026, centre: valueOf(RescueCentre.create('CS Anse'))),
+      );
+
+      expect(failure, ReopenCampaignFailure.noSector);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should fail without network when the phone cannot sign in', () async {
+      account = FakeMemberAccount();
+
+      expect(failureOf(await reopen(2026)), ReopenCampaignFailure.noNetwork);
+      expect(directory.allAsked, isEmpty);
+    });
+
+    test('should fail without network when the secteurs cannot be '
+        'listed', () async {
+      directory.offline = true;
+
+      expect(failureOf(await reopen(2026)), ReopenCampaignFailure.noNetwork);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should fail when the server refuses the phone the secteurs of '
+        'the centre', () async {
+      directory.notAdmin = true;
+
+      expect(failureOf(await reopen(2026)), ReopenCampaignFailure.notAdmin);
+      expect(store.steps, isEmpty);
+    });
+
+    for (final (failure, expected) in [
+      (CampaignFailure.noNetwork, ReopenCampaignFailure.noNetwork),
+      (CampaignFailure.notAdmin, ReopenCampaignFailure.notAdmin),
+    ]) {
+      test('should stop at the secteur cut off with ${failure.name}', () async {
+        store.failures['reopen t49 2026'] = failure;
+
+        expect(failureOf(await reopen(2026)), expected);
+        expect(store.steps, ['reopen t49 2026']);
+      });
+    }
+  });
+
+  group('WatchCampaignEnded', () {
+    test('should tell whether the server says the campaign is '
+        'ended', () async {
+      final directory = FakeSectorDirectory();
+      final heard = <bool>[];
+      final listening = WatchCampaignEnded(directory)(
+        sector49.id,
+        _year(2026),
+      ).listen(heard.add);
+      addTearDown(listening.cancel);
+
+      directory
+        ..hearCampaignEnded(sector49.id, _year(2026), true)
+        ..hearCampaignEnded(sector49.id, _year(2027), false)
+        ..hearCampaignEnded(sector49.id, _year(2026), false);
+      await pumpEventQueue();
+
+      expect(heard, [true, false]);
+      expect(directory.endsWatched, [(sector49.id, _year(2026))]);
+    });
   });
 
   group('WatchCampaign', () {

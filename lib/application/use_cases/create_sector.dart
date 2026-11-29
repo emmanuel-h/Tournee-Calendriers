@@ -8,6 +8,7 @@ import 'package:tournee_calendriers/application/ports/my_sectors_store.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/use_cases/admins.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_roll_over.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_state.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/join_code.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
@@ -39,8 +40,9 @@ final class ListRescueCentres {
 }
 
 /// The year of the CS [RescueCentre] (PLAN §5.22, « Secteurs follow the
-/// CS »): the campaign all its secteurs work on, which a new secteur there
-/// is created in. Null when it has no secteur yet, or when its secteurs
+/// CS »): the campaign all its secteurs work on, and whether it is ended
+/// (once every one of them has it ended), which a new secteur there is
+/// created in. Null when it has no secteur yet, or when its secteurs
 /// disagree (nothing then says which year is the CS's: the creator
 /// chooses, as for a new CS). Signs in first when the phone has no
 /// account yet; fails with [DirectoryFailure.noNetwork] offline, and with
@@ -52,7 +54,7 @@ final class ReadCentreYear {
   final SectorDirectory _directory;
   final MemberAccount _account;
 
-  Future<Result<CampaignYear?, DirectoryFailure>> call(
+  Future<Result<CampaignState?, DirectoryFailure>> call(
     RescueCentre centre,
   ) async {
     final MemberId admin;
@@ -66,9 +68,9 @@ final class ReadCentreYear {
       case Err(:final failure):
         return Err(failure);
       case Ok(value: final sectors):
-        return Ok(switch (commonCampaignOf([
+        return Ok(switch (centreCampaignOf([
           for (final sector in sectors)
-            if (sector.centre.isSameStationAs(centre)) sector.campaign,
+            if (sector.centre.isSameStationAs(centre)) sector.campaignState,
         ])) {
           Ok(:final value) => value,
           Err() => null,
@@ -116,7 +118,8 @@ enum CreateSectorFailure {
 /// `AdminGrants.mayCreateSectorIn`), then stores a new secteur whose only
 /// member is the creator, covering the communes picked, with a join code
 /// drawn from the secure source, and opens it on the phone (« Mes
-/// secteurs », PLAN §5.3). Returns the secteur as stored: the server may
+/// secteurs », PLAN §5.3). In a CS whose year is ended (`campaignEnded`,
+/// told by [ReadCentreYear]), its first campaign is ended too (PLAN §5.22). Returns the secteur as stored: the server may
 /// have replaced a code another secteur held.
 final class CreateSector {
   const CreateSector(
@@ -148,6 +151,7 @@ final class CreateSector {
     required CampaignYear campaign,
     required MemberName creatorName,
     required List<SectorCommune> communes,
+    bool campaignEnded = false,
   }) async {
     // The server lets in the account's uid only (PLAN §8.2): the phone's
     // own id cannot stand in for it here.
@@ -172,7 +176,7 @@ final class CreateSector {
       at: _clock.now(),
       communes: communes,
     );
-    switch (await _sectors.add(sector)) {
+    switch (await _sectors.add(sector, campaignEnded: campaignEnded)) {
       case Err(:final failure):
         return Err(switch (failure) {
           AddSectorFailure.alreadyExists => CreateSectorFailure.alreadyExists,

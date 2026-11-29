@@ -8,15 +8,16 @@ import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_summary.dart';
+import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 
-// A new campaign (« Nouvelle campagne », PLAN §5.10): an admin moves a
-// secteur to a later year (the core, [RollOverSector]), or every secteur of
-// a centre de secours on one year at once (a thin wrapper,
-// [StartCampaign]); every phone of those teams follows. Which year a
-// centre whose secteurs disagree should move to is left to the centre's
-// admin view, designed apart.
+// The year of a centre de secours (PLAN §5.10, §5.22): an admin with
+// « Campagne » ends it for every secteur of the CS ([EndCampaign]), the
+// super admin may reopen it ([ReopenCampaign]) until the next one starts;
+// once ended, an admin moves every secteur of the CS to the next year
+// ([StartCampaign], over the core [RollOverSector]). Every phone of those
+// teams follows ([FollowCampaign], [WatchCampaignEnded]).
 
 /// Why a secteur did not move to a new campaign, or did not finish.
 enum RollOverFailure {
@@ -128,30 +129,38 @@ final class RollOverSector {
 /// Why the secteurs of a centre did not move to a new campaign together.
 enum StartCampaignFailure {
   /// The phone could not reach the server. The secteurs already moved stay
-  /// moved: each one left can be moved on its own ([RollOverSector]).
+  /// moved: « Démarrer » again finishes the others.
   noNetwork,
 
-  /// The server refused: the phone is no longer an admin's.
+  /// The server refused: the phone no longer holds « Campagne » in the CS.
   notAdmin,
 
   /// The centre has no secteur.
   noSector,
 
-  /// The secteurs of the centre do not all work on the same year: nothing
-  /// is done (the centre's admin view, designed apart, decides then).
+  /// The secteurs not yet on the new year do not all work on the same
+  /// year: nothing is done.
   mixedYears,
 
-  /// The year is before the one the secteurs work on. (The same year
-  /// changes nothing but the deletions [RollOverSector] does again.)
+  /// The year is before the one the secteurs work on. (The year they are
+  /// all on already changes nothing but the deletions [RollOverSector]
+  /// does again.)
   notLater,
+
+  /// The year to leave is not ended for every secteur (PLAN §5.22):
+  /// « Terminer » first. Nothing is done.
+  notEnded,
 }
 
-/// Moves every secteur of a centre de secours to the campaign
-/// [CampaignYear] with [RollOverSector], one after the other (admins only,
-/// PLAN §5.10). Only when they all work on the same year, read from the
-/// server: otherwise nothing is done ([StartCampaignFailure.mixedYears]).
-/// A thin wrapper: the policy of a whole centre (which year, ending a
-/// year, secteurs that disagree) belongs to the centre's admin view.
+/// « Démarrer 2027 » (PLAN §5.10, §5.22): moves every secteur of a centre
+/// de secours to the campaign [CampaignYear] with [RollOverSector], one
+/// after the other (an admin with « Campagne » in the CS). Only once the
+/// year left is ended for all of them, read from the server
+/// (`refusalToStart`): otherwise nothing is done.
+///
+/// Resumable: cut off midway, the secteurs already on the new year are
+/// left as they are (their past years dropped again) and the others are
+/// moved.
 final class StartCampaign {
   const StartCampaign(this._directory, this._account, this._campaigns);
 
@@ -163,51 +172,226 @@ final class StartCampaign {
     RescueCentre centre,
     CampaignYear year,
   ) async {
-    final admin = switch (await _account.signInIfNeeded()) {
-      Ok(:final value) => value,
-      Err() => null,
-    };
-    if (admin == null) return const Err(StartCampaignFailure.noNetwork);
-    final List<SectorOverview> all;
-    switch (await _directory.allSectors(admin, centres: {centre.key})) {
-      case Ok(:final value):
-        all = value;
+    final List<SectorOverview> sectors;
+    switch (await _centreSectors(_directory, _account, centre)) {
+      case Ok(value: (_, final value)):
+        sectors = value;
       case Err(failure: DirectoryFailure.noNetwork):
         return const Err(StartCampaignFailure.noNetwork);
       case Err(failure: DirectoryFailure.notAdmin):
         return const Err(StartCampaignFailure.notAdmin);
     }
-    final sectors = [
-      for (final sector in all)
-        if (sector.centre.isSameStationAs(centre)) sector.id,
-    ];
-    final CampaignYear from;
-    switch (commonCampaignOf([
-      for (final sector in all)
-        if (sector.centre.isSameStationAs(centre)) sector.campaign,
-    ])) {
-      case Ok(:final value):
-        from = value;
-      case Err(failure: CentreRollOverRefusal.noSector):
+    switch (refusalToStart([
+      for (final sector in sectors) sector.campaignState,
+    ], year)) {
+      case null:
+        break;
+      case CentreStartRefusal.noSector:
         return const Err(StartCampaignFailure.noSector);
-      case Err(failure: CentreRollOverRefusal.mixedYears):
+      case CentreStartRefusal.mixedYears:
         return const Err(StartCampaignFailure.mixedYears);
+      case CentreStartRefusal.notLater:
+        return const Err(StartCampaignFailure.notLater);
+      case CentreStartRefusal.notEnded:
+        return const Err(StartCampaignFailure.notEnded);
     }
     final rollOver = RollOverSector(_campaigns);
     for (final sector in sectors) {
-      switch (await rollOver(sector, from: from, to: year)) {
+      switch (await rollOver(sector.id, from: sector.campaign, to: year)) {
         case Ok():
           break;
         case Err(failure: RollOverFailure.noNetwork):
           return const Err(StartCampaignFailure.noNetwork);
-        case Err(failure: RollOverFailure.notAdmin):
+        // Never `notLater`: `refusalToStart` made sure no secteur is past
+        // [year].
+        case Err(failure: RollOverFailure.notAdmin || RollOverFailure.notLater):
           return const Err(StartCampaignFailure.notAdmin);
-        // Refused by the first secteur, before anything is written.
-        case Err(failure: RollOverFailure.notLater):
-          return const Err(StartCampaignFailure.notLater);
       }
     }
     return const Ok(null);
+  }
+}
+
+/// Why « Terminer » did not end the year of a centre de secours.
+enum EndCampaignFailure {
+  /// The phone could not reach the server. The secteurs already ended stay
+  /// ended: « Terminer » again ends the others.
+  noNetwork,
+
+  /// The server refused: the phone no longer holds « Campagne » in the CS.
+  notAdmin,
+
+  /// The centre has no secteur.
+  noSector,
+
+  /// Its secteurs work on different years (a « Démarrer » under way):
+  /// nothing is done.
+  mixedYears,
+
+  /// The centre works on another year than the one to end: another admin
+  /// started the next one meanwhile. Nothing is done.
+  otherYear,
+}
+
+/// « Terminer 2026 » (PLAN §5.22): ends the year [CampaignYear] for every
+/// secteur of a centre de secours (an admin with « Campagne » in the CS),
+/// read from the server, one after the other, recording who ended it:
+/// marks, tournées and dons are frozen from then on (an open or unsent
+/// tournée is refused, PLAN §5.16), the setup stays editable. Needs the
+/// network.
+///
+/// Resumable: cut off midway, the secteurs ended stay ended, and the same
+/// call ends the others.
+final class EndCampaign {
+  const EndCampaign(this._directory, this._account, this._campaigns);
+
+  final SectorDirectory _directory;
+  final MemberAccount _account;
+  final CampaignStore _campaigns;
+
+  Future<Result<void, EndCampaignFailure>> call(
+    RescueCentre centre,
+    CampaignYear year,
+  ) async {
+    final MemberId admin;
+    final List<SectorOverview> sectors;
+    switch (await _centreSectors(_directory, _account, centre)) {
+      case Ok(value: (final caller, final value)):
+        (admin, sectors) = (caller, value);
+      case Err(failure: DirectoryFailure.noNetwork):
+        return const Err(EndCampaignFailure.noNetwork);
+      case Err(failure: DirectoryFailure.notAdmin):
+        return const Err(EndCampaignFailure.notAdmin);
+    }
+    switch (refusalToEnd([
+      for (final sector in sectors) sector.campaignState,
+    ], year)) {
+      case null:
+        break;
+      case CentreEndRefusal.noSector:
+        return const Err(EndCampaignFailure.noSector);
+      case CentreEndRefusal.mixedYears:
+        return const Err(EndCampaignFailure.mixedYears);
+      case CentreEndRefusal.otherYear:
+        return const Err(EndCampaignFailure.otherYear);
+    }
+    for (final sector in sectors) {
+      if (sector.campaignEnded) continue;
+      switch (await _campaigns.end(sector.id, year, by: admin)) {
+        case Ok():
+          break;
+        case Err(failure: CampaignFailure.noNetwork):
+          return const Err(EndCampaignFailure.noNetwork);
+        case Err(failure: CampaignFailure.notAdmin):
+          return const Err(EndCampaignFailure.notAdmin);
+      }
+    }
+    return const Ok(null);
+  }
+}
+
+/// Why « Rouvrir » did not reopen the year of a centre de secours.
+enum ReopenCampaignFailure {
+  /// The phone could not reach the server. The secteurs already reopened
+  /// stay open: « Rouvrir » again reopens the others.
+  noNetwork,
+
+  /// The server refused: only the super admin reopens a year, holding
+  /// « Campagne » in the CS too (PLAN §5.23).
+  notAdmin,
+
+  /// The centre has no secteur.
+  noSector,
+
+  /// A secteur of the centre is on a later year already: the year left
+  /// stays frozen. Nothing is done.
+  nextYearStarted,
+
+  /// No secteur of the centre has that year ended: nothing to reopen.
+  notEnded,
+}
+
+/// « Rouvrir 2026 » (PLAN §5.22, §5.23): the super admin undoes
+/// « Terminer » for every secteur of a centre de secours that has the year
+/// [CampaignYear] ended, read from the server, while the next year has not
+/// started. Marking and tournées are open again. Needs the network;
+/// resumable as [EndCampaign].
+final class ReopenCampaign {
+  const ReopenCampaign(this._directory, this._account, this._campaigns);
+
+  final SectorDirectory _directory;
+  final MemberAccount _account;
+  final CampaignStore _campaigns;
+
+  Future<Result<void, ReopenCampaignFailure>> call(
+    RescueCentre centre,
+    CampaignYear year,
+  ) async {
+    final List<SectorOverview> sectors;
+    switch (await _centreSectors(_directory, _account, centre)) {
+      case Ok(value: (_, final value)):
+        sectors = value;
+      case Err(failure: DirectoryFailure.noNetwork):
+        return const Err(ReopenCampaignFailure.noNetwork);
+      case Err(failure: DirectoryFailure.notAdmin):
+        return const Err(ReopenCampaignFailure.notAdmin);
+    }
+    switch (refusalToReopen([
+      for (final sector in sectors) sector.campaignState,
+    ], year)) {
+      case null:
+        break;
+      case CentreReopenRefusal.noSector:
+        return const Err(ReopenCampaignFailure.noSector);
+      case CentreReopenRefusal.nextYearStarted:
+        return const Err(ReopenCampaignFailure.nextYearStarted);
+      case CentreReopenRefusal.notEnded:
+        return const Err(ReopenCampaignFailure.notEnded);
+    }
+    for (final sector in sectors) {
+      if (sector.campaign != year || !sector.campaignEnded) continue;
+      switch (await _campaigns.reopen(sector.id, year)) {
+        case Ok():
+          break;
+        case Err(failure: CampaignFailure.noNetwork):
+          return const Err(ReopenCampaignFailure.noNetwork);
+        case Err(failure: CampaignFailure.notAdmin):
+          return const Err(ReopenCampaignFailure.notAdmin);
+      }
+    }
+    return const Ok(null);
+  }
+}
+
+/// The admin on the phone (signed in first when it has no account yet) and
+/// every secteur of [centre], matched by station, read from the server.
+/// Fails with [DirectoryFailure.noNetwork] when the phone cannot sign in or
+/// reach the server, and with [DirectoryFailure.notAdmin] when the server
+/// refuses it the CS's secteurs.
+Future<Result<(MemberId, List<SectorOverview>), DirectoryFailure>>
+_centreSectors(
+  SectorDirectory directory,
+  MemberAccount account,
+  RescueCentre centre,
+) async {
+  final MemberId admin;
+  switch (await account.signInIfNeeded()) {
+    case Ok(:final value):
+      admin = value;
+    case Err():
+      return const Err(DirectoryFailure.noNetwork);
+  }
+  switch (await directory.allSectors(admin, centres: {centre.key})) {
+    case Err(:final failure):
+      return Err(failure);
+    case Ok(:final value):
+      return Ok((
+        admin,
+        [
+          for (final sector in value)
+            if (sector.centre.isSameStationAs(centre)) sector,
+        ],
+      ));
   }
 }
 
@@ -221,6 +405,19 @@ final class WatchCampaign {
 
   Stream<CampaignYear> call(SectorId sector) =>
       _directory.watchCurrentCampaign(sector);
+}
+
+/// Whether the campaign [CampaignYear] of the secteur [SectorId] is ended
+/// (PLAN §5.22), now and after each change, from the phone's copy first:
+/// what Accueil follows to offer no « Commencer une tournée » once the CS
+/// ended the year (#40).
+final class WatchCampaignEnded {
+  const WatchCampaignEnded(this._directory);
+
+  final SectorDirectory _directory;
+
+  Stream<bool> call(SectorId sector, CampaignYear year) =>
+      _directory.watchCampaignEnded(sector, year);
 }
 
 /// Moves the phone's secteur [SectorId] to the campaign [CampaignYear] its

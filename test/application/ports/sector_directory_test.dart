@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_state.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
@@ -62,6 +63,7 @@ void main() {
       int members = 3,
       int requests = 1,
       bool callerIsActive = true,
+      bool ended = true,
     }) => SectorOverview(
       id: SectorId(id),
       number: valueOf(SectorNumber.create(number)),
@@ -70,6 +72,7 @@ void main() {
       activeMembers: members,
       pendingRequests: requests,
       callerIsActive: callerIsActive,
+      campaignEnded: ended,
     );
 
     test('should keep what « Tous les secteurs » shows of a secteur', () {
@@ -82,6 +85,25 @@ void main() {
       expect(made.activeMembers, 3);
       expect(made.pendingRequests, 1);
       expect(made.callerIsActive, isTrue);
+      expect(made.campaignEnded, isTrue);
+      expect(
+        made.campaignState,
+        CampaignState(year: campaign2026, isEnded: true),
+      );
+    });
+
+    test('should take the year as running unless told it is ended', () {
+      final running = SectorOverview(
+        id: SectorId('t12'),
+        number: valueOf(SectorNumber.create(12)),
+        centre: csVillefranche,
+        campaign: campaign2026,
+        activeMembers: 3,
+        pendingRequests: 1,
+        callerIsActive: true,
+      );
+
+      expect(running.campaignEnded, isFalse);
     });
 
     test('should be equal when every field is equal', () {
@@ -94,6 +116,7 @@ void main() {
       expect(overview(), isNot(overview(number: 13)));
       expect(overview(), isNot(overview(centre: 'CIS Villefranche')));
       expect(overview(), isNot(overview(campaign: 2027)));
+      expect(overview(), isNot(overview(ended: false)));
       expect(overview(), isNot(overview(members: 4)));
       expect(overview(), isNot(overview(requests: 2)));
       expect(overview(), isNot(overview(callerIsActive: false)));
@@ -102,11 +125,11 @@ void main() {
     test('should name the secteur and its team when printed', () {
       expect(
         '${overview()}',
-        'SectorOverview(t12, 12, CS Villefranche, 2026, 3 active, '
+        'SectorOverview(t12, 12, CS Villefranche, 2026 ended, 3 active, '
             '1 pending, caller in)',
       );
       expect(
-        '${overview(callerIsActive: false)}',
+        '${overview(callerIsActive: false, ended: false)}',
         'SectorOverview(t12, 12, CS Villefranche, 2026, 3 active, '
             '1 pending, caller out)',
       );

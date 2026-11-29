@@ -4,8 +4,9 @@
 // numbers are taken ([taken]) and which centres are known ([centres]), or
 // cuts the network ([offline]). It records the requests sent and cancelled.
 // It also plays the server telling a member they lost a secteur ([lose]),
-// the name it holds for them in a secteur ([hearName]) and the campaign a
-// secteur works on ([hearCampaign]), and lists every
+// the name it holds for them in a secteur ([hearName]), the campaign a
+// secteur works on ([hearCampaign]) and whether a campaign is ended
+// ([hearCampaignEnded]), and lists every
 // secteur of the app for an admin ([overviews]), or refuses it to a phone
 // no longer an admin's ([notAdmin]).
 import 'dart:async';
@@ -123,6 +124,29 @@ final class FakeSectorDirectory implements SectorDirectory {
   @override
   Stream<CampaignYear> watchCurrentCampaign(SectorId sector) =>
       _campaign(sector).stream;
+
+  /// Every (secteur, year) whose end was watched, in order.
+  final endsWatched = <(SectorId, CampaignYear)>[];
+
+  final _ends = <(SectorId, CampaignYear), StreamController<bool>>{};
+
+  StreamController<bool> _end(SectorId sector, CampaignYear year) =>
+      _ends.putIfAbsent((sector, year), StreamController.broadcast);
+
+  /// The server tells whether the campaign [year] of [sector] is ended.
+  void hearCampaignEnded(SectorId sector, CampaignYear year, bool ended) =>
+      _end(sector, year).add(ended);
+
+  /// Whether someone still listens to the end of the campaign [year] of
+  /// [sector].
+  bool isHearingEnd(SectorId sector, CampaignYear year) =>
+      _end(sector, year).hasListener;
+
+  @override
+  Stream<bool> watchCampaignEnded(SectorId sector, CampaignYear year) {
+    endsWatched.add((sector, year));
+    return _end(sector, year).stream;
+  }
 
   /// Every (secteur, member) whose own name was watched, in order.
   final ownNames = <(SectorId, MemberId)>[];

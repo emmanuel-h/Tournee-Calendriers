@@ -7,6 +7,7 @@ import 'package:tournee_calendriers/application/ports/campaign_store.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_retention.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
+import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 
@@ -21,9 +22,9 @@ final class FakeCampaignStore implements CampaignStore {
   /// (`'switchTo t49 2027'`).
   final failures = <String, CampaignFailure>{};
 
-  /// Every step asked, in order: `streetsOf t49 2026`, `writeCopies t49
-  /// 2026→2027`, `switchTo t49 2027`, `campaignsOf t49`, `delete t49
-  /// [2024, 2025]`.
+  /// Every step asked, in order: `end t49 2026 by sam`, `reopen t49 2026`,
+  /// `streetsOf t49 2026`, `writeCopies t49 2026→2027`, `switchTo t49
+  /// 2027`, `campaignsOf t49`, `delete t49 [2024, 2025]`.
   final steps = <String>[];
 
   /// The streets each `writeCopies` wrote, by (secteur, year).
@@ -34,6 +35,20 @@ final class FakeCampaignStore implements CampaignStore {
     final failure = failures[step];
     return failure == null ? Ok(value()) : Err(failure);
   }
+
+  @override
+  Future<Result<void, CampaignFailure>> end(
+    SectorId sector,
+    CampaignYear year, {
+    required MemberId by,
+  }) async =>
+      _answer('end ${sector.value} ${year.value} by ${by.value}', () {});
+
+  @override
+  Future<Result<void, CampaignFailure>> reopen(
+    SectorId sector,
+    CampaignYear year,
+  ) async => _answer('reopen ${sector.value} ${year.value}', () {});
 
   @override
   Future<Result<List<Street>, CampaignFailure>> streetsOf(

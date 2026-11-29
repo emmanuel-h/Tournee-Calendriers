@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 
 import '../../../domain/sector/my_sectors_fixtures.dart';
-import '../../../domain/sector/sector_fixtures.dart' show campaign2026;
+import '../../../domain/sector/sector_fixtures.dart' show campaign2026, samId;
 
 void main() {
   group('nextCampaignDocument', () {
@@ -49,5 +49,42 @@ void main() {
   test('should move the secteur and its join preview to the year', () {
     expect(campaignSwitchFields(campaign2027), {'currentCampaign': 2027});
     expect(previewCampaignFields(campaign2027), {'campaign': 2027});
+  });
+
+  group('the end of a campaign', () {
+    test('should record who ended it, at the server\'s time', () {
+      expect(campaignEndFields(samId), {
+        'endedAt': FieldValue.serverTimestamp(),
+        'endedBy': 'uid-sam',
+      });
+    });
+
+    test('should remove both marks when it is reopened', () {
+      expect(campaignReopenFields(), {
+        'endedAt': FieldValue.delete(),
+        'endedBy': FieldValue.delete(),
+      });
+    });
+
+    test('should read a campaign holding its end as ended', () {
+      expect(
+        isCampaignEndedIn({
+          'startedAt': Timestamp(1, 0),
+          'previousYear': null,
+          'endedAt': Timestamp(2, 0),
+          'endedBy': 'uid-sam',
+        }),
+        isTrue,
+      );
+    });
+
+    test('should read a campaign without its end, or of before #176, as '
+        'running', () {
+      expect(
+        isCampaignEndedIn({'startedAt': Timestamp(1, 0), 'previousYear': null}),
+        isFalse,
+      );
+      expect(isCampaignEndedIn({'endedAt': null}), isFalse);
+    });
   });
 }

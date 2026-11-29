@@ -146,7 +146,10 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
     if (!ref.mounted || read != _yearReads) return;
     state = state.copyWith(
       centreYear: switch (year) {
-        Ok(value: final year?) => CentreYearOfCentre(year),
+        Ok(value: final year?) => CentreYearOfCentre(
+          year.year,
+          ended: year.isEnded,
+        ),
         Ok() || Err() => const CentreYearOpen(),
       },
     );
@@ -218,10 +221,11 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
     if (!state.canCreate || name == null) return;
     // An answer to a check started before must not overwrite this one's.
     _checks++;
-    final (centre, number, year) = (
+    final (centre, number, year, ended) = (
       state.centre!,
       state.number!,
       state.campaign!,
+      state.campaignEnded,
     );
     state = state.copyWith(run: const CreateInProgress());
     final created = await ref.read(createSectorProvider)(
@@ -230,6 +234,7 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
       campaign: year,
       creatorName: name,
       communes: [for (final commune in state.communes) commune.sectorCommune],
+      campaignEnded: ended,
     );
     if (!ref.mounted) return;
     state = switch (created) {

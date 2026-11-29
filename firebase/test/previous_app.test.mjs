@@ -28,6 +28,7 @@ import {
   at,
   campaignDoc,
   campaignPath,
+  endedCampaignDoc,
   code,
   gleizeEntry,
   houseEntry,
@@ -244,8 +245,12 @@ describe('deleting a secteur, as the previous app does', () => {
 });
 
 describe('a new campaign, as the previous app does', () => {
-  it('should let the user write the next year, copy the streets, start it and delete a past year', async () => {
+  // The previous app has no screen that starts a campaign (StartCampaign
+  // has none before #40): it never sends these writes. Since #176 they
+  // need the year ended first, which only « Terminer » of this app does.
+  it('should let the user write the next year, copy the streets, start it and delete a past year, once the year is ended', async () => {
     const db = phoneOf(env, manu);
+    await seed(env, campaignPath, endedCampaignDoc(manu));
     await seed(env, `${sectorPath}/campaigns/2025`, campaignDoc());
     await assertSucceeds(
       writeBatch(db)

@@ -2,7 +2,8 @@
 // admin's permission covers, tried by an admin holding each permission
 // alone in the secteur's CS, by an admin holding every permission in
 // another CS, by the super admin holding the global permissions alone, by
-// an active member and by a signed-in stranger. Allowed or refused as the
+// an active member, by a signed-in stranger, and by the super admin
+// holding « Campagne » in the CS too (who alone reopens a year, #176). Allowed or refused as the
 // matrix says; one test per cell, each on a fresh team.
 //
 // The secteur is the 49 of the CS Villefranche (seedTeam). Holding a global
@@ -14,12 +15,14 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   increment,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -31,7 +34,9 @@ import {
   allPermissions,
   at,
   campaignDoc,
+  campaignPath,
   code,
+  endedCampaignDoc,
   gleizeEntry,
   lea,
   manu,
@@ -68,6 +73,7 @@ const teamsAdmin = 'adminTeams';
 const streetsAdmin = 'adminStreets';
 const otherCsAdmin = 'adminGleize';
 const superOnly = 'superOnly';
+const superCampaign = 'superCampaign';
 
 const columns = [
   ['an admin with « Campagne » in the CS', campaignAdmin],
@@ -78,6 +84,7 @@ const columns = [
   ['the super admin with the global permissions alone', superOnly],
   ['an active member', lea],
   ['a signed-in stranger', zoe],
+  ['the super admin with « Campagne » in the CS', superCampaign],
 ];
 
 beforeEach(async () => {
@@ -89,6 +96,10 @@ beforeEach(async () => {
   await seed(env, `admins/${streetsAdmin}`, adminDoc('Rose', { villefranche: ['streets'] }));
   await seed(env, `admins/${otherCsAdmin}`, adminDoc('Gaël', { gleize: allPermissions }));
   await seed(env, `admins/${superOnly}`, { global: ['admins', 'centres'] });
+  await seed(env, `admins/${superCampaign}`, {
+    global: ['admins', 'centres'],
+    centres: { villefranche: ['campaign'] },
+  });
   await seed(env, 'rescueCentres/gleize', { name: 'CS Gleizé' });
   // Léa's phone names the 49 as the secteur it has open (#147).
   await seed(env, `openSectors/${lea}`, { sectorId: 't49' });
@@ -182,80 +193,98 @@ function correctRound(uid) {
 
 // Each operation, then who may run it among the columns, in order:
 // Campagne, Secteurs, Équipes, Rues, another CS, super admin, member,
-// stranger. `true` allowed, `false` refused.
+// stranger, super admin with Campagne. `true` allowed, `false` refused.
 const Y = true;
 const N = false;
 const matrix = [
   ['read the secteur',
     (uid) => getDoc(doc(phoneOf(env, uid), sectorPath)),
-    [Y, Y, Y, Y, N, N, Y, N]],
+    [Y, Y, Y, Y, N, N, Y, N, Y]],
   ['list the secteurs of the CS',
     (uid) => getDocs(query(collection(phoneOf(env, uid), 'sectors'), where('centreKey', 'in', ['villefranche']))),
-    [Y, Y, Y, Y, N, N, N, N]],
+    [Y, Y, Y, Y, N, N, N, N, Y]],
   ['read the streets',
     (uid) => getDocs(collection(phoneOf(env, uid), streetsPath)),
-    [Y, Y, Y, Y, N, N, Y, N]],
+    [Y, Y, Y, Y, N, N, Y, N, Y]],
   ['ask whether a number is taken in the CS',
     (uid) => getDoc(doc(phoneOf(env, uid), 'sectorKeys/villefranche_12')),
-    [N, Y, N, N, N, N, N, N]],
+    [N, Y, N, N, N, N, N, N, N]],
   ['create a secteur in the CS',
     createSector,
-    [N, Y, N, N, N, N, N, N]],
+    [N, Y, N, N, N, N, N, N, N]],
   ['draw a new code',
     newCode,
-    [N, Y, N, N, N, N, N, N]],
+    [N, Y, N, N, N, N, N, N, N]],
   ['delete the secteur',
     deleteSector,
-    [N, Y, N, N, N, N, N, N]],
+    [N, Y, N, N, N, N, N, N, N]],
   ['accept a request',
     (uid) => updateDoc(doc(phoneOf(env, uid), memberPath(paul)), {
       status: 'active',
       acceptedBy: uid,
       acceptedAt: twoPm,
     }),
-    [N, N, Y, N, N, N, Y, N]],
+    [N, N, Y, N, N, N, Y, N, N]],
   ['remove an active member',
     removeManu,
-    [N, N, Y, N, N, N, N, N]],
+    [N, N, Y, N, N, N, N, N, N]],
   ['join without a code',
     joinWithoutCode,
-    [N, N, Y, N, N, N, N, N]],
+    [N, N, Y, N, N, N, N, N, N]],
   ['add a street',
     (uid) => setDoc(doc(phoneOf(env, uid), `${streetsPath}/paix`), newStreetDoc()),
-    [N, N, N, Y, N, N, Y, N]],
+    [N, N, N, Y, N, N, Y, N, N]],
   ['add a commune',
     (uid) => updateDoc(doc(phoneOf(env, uid), sectorPath), { communes: arrayUnion(gleizeEntry) }),
-    [N, N, N, Y, N, N, Y, N]],
+    [N, N, N, Y, N, N, Y, N, N]],
   ['delete a street outright (unreadable)',
     (uid) => deleteDoc(doc(phoneOf(env, uid), `${streetsPath}/nationale`)),
-    [N, Y, N, Y, N, N, N, N]],
-  ['start the next campaign',
-    (uid) => setDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/2027`), {
-      startedAt: at('2027-09-01T08:00:00Z'),
-      previousYear: 2026,
+    [N, Y, N, Y, N, N, N, N, N]],
+  ['end the current year',
+    (uid) => updateDoc(doc(phoneOf(env, uid), campaignPath), {
+      endedAt: serverTimestamp(),
+      endedBy: uid,
     }),
-    [Y, N, N, N, N, N, N, N]],
+    [Y, N, N, N, N, N, N, N, Y]],
+  ['reopen the year ended',
+    async (uid) => {
+      await seed(env, campaignPath, endedCampaignDoc(manu));
+      return updateDoc(doc(phoneOf(env, uid), campaignPath), {
+        endedAt: deleteField(),
+        endedBy: deleteField(),
+      });
+    },
+    [N, N, N, N, N, N, N, N, Y]],
+  ['start the next campaign, the year ended',
+    async (uid) => {
+      await seed(env, campaignPath, endedCampaignDoc(manu));
+      return setDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/2027`), {
+        startedAt: at('2027-09-01T08:00:00Z'),
+        previousYear: 2026,
+      });
+    },
+    [Y, N, N, N, N, N, N, N, Y]],
   ['delete a year the secteur no longer keeps',
     (uid) => deleteDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/2025/streets/ancienne`)),
-    [Y, Y, N, N, N, N, N, N]],
+    [Y, Y, N, N, N, N, N, N, Y]],
   ['delete the current year',
     (uid) => deleteDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/2026`)),
-    [N, Y, N, N, N, N, N, N]],
+    [N, Y, N, N, N, N, N, N, N]],
   ['correct a validated tournée',
     correctRound,
-    [Y, N, N, N, N, N, Y, N]],
+    [Y, N, N, N, N, N, Y, N, Y]],
   ['read the shared index of streets',
     (uid) => getDoc(doc(phoneOf(env, uid), 'streetParts/69264_0420')),
-    [Y, Y, Y, Y, Y, N, Y, N]],
+    [Y, Y, Y, Y, Y, N, Y, N, Y]],
   ['create a new CS',
     (uid) => setDoc(doc(phoneOf(env, uid), 'rescueCentres/anse'), { name: 'CS Anse' }),
-    [N, N, N, N, N, Y, N, N]],
+    [N, N, N, N, N, Y, N, N, Y]],
   ['list the admins',
     (uid) => getDocs(collection(phoneOf(env, uid), 'admins')),
-    [N, N, N, N, N, Y, N, N]],
+    [N, N, N, N, N, Y, N, N, Y]],
   ['name an admin',
     (uid) => setDoc(doc(phoneOf(env, uid), 'admins/newcomer'), adminDoc('Nina', { villefranche: ['teams'] }, { addedBy: uid })),
-    [N, N, N, N, N, Y, N, N]],
+    [N, N, N, N, N, Y, N, N, Y]],
 ];
 
 for (const [operation, run, allowed] of matrix) {

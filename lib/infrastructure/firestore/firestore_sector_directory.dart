@@ -266,6 +266,28 @@ final class FirestoreSectorDirectory implements SectorDirectory {
             ),
           );
 
+  /// Follows the campaign's document, which any member, and an admin who
+  /// visits, may read. A snapshot without the document (never read on
+  /// this phone, or deleted with its year) gives nothing, and so does a
+  /// refusal (removed, left: the membership listener tells that).
+  @override
+  Stream<bool> watchCampaignEnded(SectorId sector, CampaignYear year) =>
+      FirestoreLayout.campaignOf(_db, sector, year)
+          .snapshots()
+          .expand(
+            (doc) => switch (doc.data()) {
+              final data? => [isCampaignEndedIn(data)],
+              null => const <bool>[],
+            },
+          )
+          .transform(
+            StreamTransformer.fromHandlers(
+              handleError: (error, trace, sink) {
+                if (!isNoLongerReadable(error)) sink.addError(error, trace);
+              },
+            ),
+          );
+
   @override
   Future<Result<bool, DirectoryFailure>> isTaken(
     RescueCentre centre,
@@ -314,8 +336,8 @@ final class FirestoreSectorDirectory implements SectorDirectory {
   /// them, which is what the security rules let an admin of those CS
   /// list: a query for any other could hold a secteur the caller may not
   /// read, and is refused whole), then the members of each (at the same
-  /// time). A secteur that cannot be read is left out, not fatal: it is
-  /// only a list.
+  /// time), then the current campaign of each (at the same time). A secteur that cannot be read is
+  /// left out, not fatal: it is only a list.
   @override
   Future<Result<List<SectorOverview>, DirectoryFailure>> allSectors(
     MemberId caller, {
@@ -341,13 +363,22 @@ final class FirestoreSectorDirectory implements SectorDirectory {
         for (final doc in sectors)
           FirestoreLayout.membersOf(_db, SectorId(doc.id)).get(_server),
       ]);
+      final campaigns = await Future.wait([
+        for (final doc in sectors) _currentCampaignData(doc.id, doc.data()),
+      ]);
       final overviews = <SectorOverview>[];
       for (final (index, doc) in sectors.indexed) {
         try {
           final sector = sectorFromDocuments(doc.id, doc.data(), {
             for (final member in teams[index].docs) member.id: member.data(),
           });
-          overviews.add(overviewOf(sector, caller));
+          overviews.add(
+            overviewOf(
+              sector,
+              caller,
+              campaignEnded: isCampaignEndedIn(campaigns[index] ?? const {}),
+            ),
+          );
         } on FormatException catch (error) {
           debugPrint('Unreadable secteur ${doc.id}: $error');
         }
@@ -360,6 +391,23 @@ final class FirestoreSectorDirectory implements SectorDirectory {
       if (isRefused(error)) return const Err(DirectoryFailure.notAdmin);
       rethrow;
     }
+  }
+
+  /// The current campaign's document of the secteur stored as [data],
+  /// from the server; null when there is none, or no readable year (the
+  /// secteur is then left out anyway).
+  Future<Map<String, Object?>?> _currentCampaignData(
+    String id,
+    Map<String, Object?> data,
+  ) async {
+    final year = currentCampaignOf(data);
+    if (year == null) return null;
+    final doc = await FirestoreLayout.campaignOf(
+      _db,
+      SectorId(id),
+      year,
+    ).get(_server);
+    return doc.data();
   }
 
   DocumentReference<Map<String, dynamic>> _member(

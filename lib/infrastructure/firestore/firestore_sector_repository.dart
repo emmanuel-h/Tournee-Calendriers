@@ -126,7 +126,10 @@ final class FirestoreSectorRepository implements SectorRepository {
   }
 
   @override
-  Future<Result<Sector, AddSectorFailure>> add(Sector sector) async {
+  Future<Result<Sector, AddSectorFailure>> add(
+    Sector sector, {
+    bool campaignEnded = false,
+  }) async {
     try {
       return await _db.runTransaction((transaction) async {
         final key = _db
@@ -167,7 +170,7 @@ final class FirestoreSectorRepository implements SectorRepository {
             sectorDoc
                 .collection(FirestoreLayout.campaigns)
                 .doc('${stored.currentCampaign.value}'),
-            firstCampaignDocument(stored),
+            firstCampaignDocument(stored, ended: campaignEnded),
           );
         // The first name written stays: the list shows one name per
         // station.

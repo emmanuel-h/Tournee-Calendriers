@@ -1,7 +1,8 @@
 // The documents of a secteur in Firestore (PLAN §6.2): the secteur and its
 // members, the join code's preview, the number + centre reservation and
 // the shared list of centres de secours.
-import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FieldValue, Timestamp;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
@@ -466,12 +467,13 @@ void main() {
     test('should count the members and requests and see the caller in '
         'it', () {
       expect(
-        overviewOf(team(), leaId),
+        overviewOf(team(), leaId, campaignEnded: true),
         SectorOverview(
           id: sectorId,
           number: number49,
           centre: csVillefranche,
           campaign: campaign2026,
+          campaignEnded: true,
           activeMembers: 2,
           pendingRequests: 1,
           callerIsActive: true,
@@ -479,17 +481,30 @@ void main() {
       );
     });
 
+    test('should tell a year that runs', () {
+      expect(
+        overviewOf(team(), leaId, campaignEnded: false).campaignEnded,
+        isFalse,
+      );
+    });
+
     test('should not count the caller in it while their request '
         'waits', () {
-      expect(overviewOf(team(), julieId).callerIsActive, isFalse);
+      expect(
+        overviewOf(team(), julieId, campaignEnded: false).callerIsActive,
+        isFalse,
+      );
     });
 
     test('should not count the caller in it when they are not', () {
-      expect(overviewOf(team(), samId).callerIsActive, isFalse);
+      expect(
+        overviewOf(team(), samId, campaignEnded: false).callerIsActive,
+        isFalse,
+      );
     });
 
     test('should count nobody in a secteur everyone left', () {
-      final empty = overviewOf(team(members: []), samId);
+      final empty = overviewOf(team(members: []), samId, campaignEnded: false);
 
       expect(empty.activeMembers, 0);
       expect(empty.pendingRequests, 0);
@@ -609,6 +624,16 @@ void main() {
       expect(firstCampaignDocument(team()), {
         'startedAt': at(createdAt),
         'previousYear': null,
+      });
+    });
+
+    test('should start it ended by the creator in a CS whose year is '
+        'ended', () {
+      expect(firstCampaignDocument(team(), ended: true), {
+        'startedAt': at(createdAt),
+        'previousYear': null,
+        'endedAt': FieldValue.serverTimestamp(),
+        'endedBy': team().createdBy.value,
       });
     });
 

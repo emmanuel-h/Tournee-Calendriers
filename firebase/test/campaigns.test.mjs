@@ -1,24 +1,35 @@
 // A new campaign (#39, PLAN §5.10, « A new campaign » in §8.2), as
-// FirestoreCampaignStore writes it for an admin: the later campaign's
-// document and the copies of the current streets (a few per batch), then
-// `currentCampaign` moved forward with the join preview, then the past
-// years no longer kept deleted. The year left is frozen for everyone.
+// FirestoreCampaignStore writes it for an admin: the end of the current
+// year (#176, PLAN §5.22), then the later campaign's document and the
+// copies of the current streets (a few per batch), then `currentCampaign`
+// moved forward with the join preview, then the past years no longer kept
+// deleted. The year ended keeps its setup editable and refuses its marks,
+// tournées and dons; the year left is frozen for everyone.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   deleteDoc,
+  deleteField,
   doc,
+  increment,
+  runTransaction,
+  serverTimestamp,
   setDoc,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import {
+  activeMemberDoc,
   at,
   campaignDoc,
+  campaignPath,
   code,
+  doorEntry,
+  endedCampaignDoc,
   houseEntry,
   lea,
   manu,
+  newStreetDoc,
   phoneOf,
   previewDoc,
   roundDoc,
@@ -32,6 +43,7 @@ import {
   streetDoc,
   streetsPath,
   threePm,
+  twoPm,
   updateFields,
 } from './support.mjs';
 
@@ -111,7 +123,12 @@ function startCampaign(uid, year = 2027, { withPreview = true } = {}) {
   return batch.commit();
 }
 
+/** The campaign 2026 ended by Sam, as « Terminer » leaves it. */
+const endCurrentYear = () => seed(env, campaignPath, endedCampaignDoc(sam));
+
 describe('a later campaign', () => {
+  beforeEach(endCurrentYear);
+
   it('should let an admin, member or not, create the next year copied from the current one', async () => {
     await assertSucceeds(setDoc(doc(phoneOf(env, sam), next), nextCampaignDoc()));
     await assertSucceeds(
@@ -123,8 +140,13 @@ describe('a later campaign', () => {
     await assertFails(setDoc(doc(phoneOf(env, lea), next), nextCampaignDoc()));
   });
 
+  it('should refuse it while the current year is not ended (#176)', async () => {
+    await seed(env, campaignPath, campaignDoc());
+
+    await assertFails(setDoc(doc(phoneOf(env, sam), next), nextCampaignDoc()));
+  });
+
   it('should refuse a year that is not after the current one', async () => {
-    await seed(env, `${sectorPath}/campaigns/2026`, campaignDoc());
     await assertFails(
       setDoc(doc(phoneOf(env, sam), `${sectorPath}/campaigns/2025`), nextCampaignDoc()),
     );
@@ -155,6 +177,8 @@ describe('a later campaign', () => {
 });
 
 describe('copying the streets', () => {
+  beforeEach(endCurrentYear);
+
   it('should let an admin copy a street of the current campaign with the new campaign', async () => {
     await assertSucceeds(writeCopies(sam));
   });
@@ -233,6 +257,7 @@ describe('copying the streets', () => {
 
 describe('starting the campaign', () => {
   beforeEach(async () => {
+    await endCurrentYear();
     await seed(env, next, nextCampaignDoc());
     await seed(env, `${nextStreets}/nationale`, copyDoc());
   });
@@ -244,9 +269,16 @@ describe('starting the campaign', () => {
   it('should let an admin move a secteur to any later year holding its copies', async () => {
     await seed(env, sectorPath, sectorDoc({ currentCampaign: 2025 }));
     await seed(env, `joinCodes/${code}`, previewDoc({ campaign: 2025 }));
+    await seed(env, `${sectorPath}/campaigns/2025`, endedCampaignDoc(sam));
     await seed(env, next, nextCampaignDoc({ previousYear: 2025 }));
 
     await assertSucceeds(startCampaign(manu));
+  });
+
+  it('should refuse it while the year left is not ended (#176)', async () => {
+    await seed(env, campaignPath, campaignDoc());
+
+    await assertFails(startCampaign(sam));
   });
 
   it('should refuse a member who is not an admin', async () => {
@@ -287,6 +319,265 @@ describe('starting the campaign', () => {
     batch.update(doc(db, sectorPath), { currentCampaign: 2027 });
     batch.update(doc(db, `joinCodes/${code}`), { campaign: 2027, number: 50 });
     await assertFails(batch.commit());
+  });
+});
+
+/** [uid] ends the campaign [year] (2026) as FirestoreCampaignStore does. */
+const endYear = (uid, year = 2026, fields = {}) =>
+  updateDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/${year}`), {
+    endedAt: serverTimestamp(),
+    endedBy: uid,
+    ...fields,
+  });
+
+/** [uid] reopens the campaign [year] (2026) as FirestoreCampaignStore does. */
+const reopenYear = (uid, year = 2026, fields = {}) =>
+  updateDoc(doc(phoneOf(env, uid), `${sectorPath}/campaigns/${year}`), {
+    endedAt: deleteField(),
+    endedBy: deleteField(),
+    ...fields,
+  });
+
+describe('ending the year (#176)', () => {
+  it('should let an admin with « Campagne », member or not, end the current year', async () => {
+    await assertSucceeds(endYear(sam));
+  });
+
+  it('should let the super admin holding « Campagne » end it', async () => {
+    await assertSucceeds(endYear(manu));
+  });
+
+  it('should refuse a member who is not an admin', async () => {
+    await assertFails(endYear(lea));
+  });
+
+  it('should refuse ending it twice: the first end stays', async () => {
+    await seed(env, campaignPath, endedCampaignDoc(manu));
+
+    await assertFails(endYear(sam));
+  });
+
+  it("should refuse an end stamped with someone else, or at another time than the server's", async () => {
+    await assertFails(endYear(sam, 2026, { endedBy: manu }));
+    await assertFails(endYear(sam, 2026, { endedAt: threePm }));
+  });
+
+  it('should refuse half an end, or another field with it', async () => {
+    await assertFails(
+      updateDoc(doc(phoneOf(env, sam), campaignPath), { endedAt: serverTimestamp() }),
+    );
+    await assertFails(updateDoc(doc(phoneOf(env, sam), campaignPath), { endedBy: sam }));
+    await assertFails(endYear(sam, 2026, { previousYear: 2025 }));
+    await assertFails(endYear(sam, 2026, { note: 'fini' }));
+  });
+
+  it('should refuse ending a year the secteur does not work on', async () => {
+    await seed(env, `${sectorPath}/campaigns/2025`, campaignDoc());
+    await seed(env, next, nextCampaignDoc());
+
+    await assertFails(endYear(sam, 2025));
+    await assertFails(endYear(sam, 2027));
+  });
+});
+
+describe('reopening the year (#176)', () => {
+  beforeEach(endCurrentYear);
+
+  it('should let the super admin holding « Campagne » in the CS reopen it', async () => {
+    await assertSucceeds(reopenYear(manu));
+  });
+
+  it('should refuse an admin with every permission in the CS, without the global « admins »', async () => {
+    await assertFails(reopenYear(sam));
+  });
+
+  it('should refuse a member who is not an admin', async () => {
+    await assertFails(reopenYear(lea));
+  });
+
+  it('should refuse a year that is not ended', async () => {
+    await seed(env, campaignPath, campaignDoc());
+
+    await assertFails(reopenYear(manu));
+  });
+
+  it('should refuse half a reopening, or another field with it', async () => {
+    await assertFails(
+      updateDoc(doc(phoneOf(env, manu), campaignPath), { endedAt: deleteField() }),
+    );
+    await assertFails(
+      updateDoc(doc(phoneOf(env, manu), campaignPath), { endedBy: deleteField() }),
+    );
+    await assertFails(reopenYear(manu, 2026, { previousYear: 2025 }));
+  });
+
+  it('should refuse reopening the year left once the next one started', async () => {
+    await seed(env, next, nextCampaignDoc());
+    await seed(env, sectorPath, sectorDoc({ currentCampaign: 2027 }));
+    await seed(env, `joinCodes/${code}`, previewDoc({ campaign: 2027 }));
+
+    await assertFails(reopenYear(manu));
+  });
+});
+
+describe('a new secteur in a CS whose year is ended (#176)', () => {
+  /**
+   * [uid] creates Secteur 12 as FirestoreSectorRepository.add does, its
+   * first campaign as [campaign] says.
+   */
+  function createSector(uid, campaign) {
+    const db = phoneOf(env, uid);
+    return runTransaction(db, async (transaction) => {
+      await transaction.get(doc(db, 'sectorKeys/villefranche_12'));
+      transaction
+        .set(doc(db, 'sectorKeys/villefranche_12'), { sectorId: 't12' })
+        .set(doc(db, 'joinCodes/M4N8RT'), previewDoc({ sectorId: 't12', number: 12 }))
+        .set(doc(db, 'sectors/t12'), sectorDoc({ number: 12, joinCode: 'M4N8RT', createdBy: uid }))
+        .set(doc(db, `sectors/t12/members/${uid}`), activeMemberDoc('Sam', uid))
+        .set(doc(db, 'sectors/t12/names/sam'), { member: uid })
+        .set(doc(db, 'sectors/t12/campaigns/2026'), campaign);
+    });
+  }
+
+  it('should accept its first campaign ended by its creator', async () => {
+    await assertSucceeds(
+      createSector(sam, { ...campaignDoc(), endedAt: serverTimestamp(), endedBy: sam }),
+    );
+  });
+
+  it('should still accept it running, as the previous app writes it', async () => {
+    await assertSucceeds(createSector(sam, campaignDoc()));
+  });
+
+  for (const [what, campaign] of [
+    ['stamped with someone else', () => ({ ...campaignDoc(), endedAt: serverTimestamp(), endedBy: manu })],
+    ['at another time than the server\'s', () => ({ ...campaignDoc(), endedAt: twoPm, endedBy: sam })],
+    ['half', () => ({ ...campaignDoc(), endedBy: sam })],
+  ]) {
+    it(`should refuse an end ${what}`, async () => {
+      await assertFails(createSector(sam, campaign()));
+    });
+  }
+});
+
+describe('a year ended (#176): the setup stays, the marks go', () => {
+  beforeEach(endCurrentYear);
+
+  const nationale = (uid = lea) => doc(phoneOf(env, uid), `${streetsPath}/nationale`);
+
+  /** The fields a house mark writes (HouseMarked). */
+  const mark = (label, status, by = lea) => [
+    [['houses', label, 'status'], status],
+    [['houses', label, 'comeBack'], null],
+    [['houses', label, 'by'], by],
+    [['houses', label, 'at'], threePm],
+  ];
+
+  it('should refuse a mark of a house, from a member or an admin', async () => {
+    await assertFails(updateFields(nationale(), mark('4bis', 'DONE')));
+    await assertFails(updateFields(nationale(sam), mark('4bis', 'DONE', sam)));
+  });
+
+  it('should refuse taking a mark back, a « repasser » time, a calendar more', async () => {
+    await assertFails(updateFields(nationale(), mark('4', 'TO_DO')));
+    await assertFails(
+      updateFields(nationale(), [
+        [['houses', '4bis', 'status'], 'COME_BACK'],
+        [['houses', '4bis', 'comeBack'], '2026-11-07T18'],
+        [['houses', '4bis', 'by'], lea],
+        [['houses', '4bis', 'at'], threePm],
+      ]),
+    );
+    await assertFails(
+      updateFields(nationale(), [
+        [['houses', '4', 'calendars'], 2],
+        [['houses', '4', 'by'], lea],
+        [['houses', '4', 'at'], threePm],
+      ]),
+    );
+  });
+
+  it("should refuse a mark of a door, and a building's own « repasser »", async () => {
+    await assertFails(
+      updateFields(nationale(), [
+        [['houses', '8', 'dwellings', 'A0-Porte 1.2'], doorEntry({ status: 'DONE', by: lea, at: threePm })],
+      ]),
+    );
+    await assertFails(
+      updateFields(nationale(), [
+        [['houses', '8', 'comeBack'], '2026-11-07'],
+        [['houses', '8', 'by'], lea],
+        [['houses', '8', 'at'], threePm],
+      ]),
+    );
+  });
+
+  it('should refuse a tournée validated, corrected, or its forgotten house settled', async () => {
+    await seed(env, `${roundsPath}/round2`, roundDoc({ housesToMark: 1 }));
+
+    await assertFails(setDoc(doc(phoneOf(env, lea), `${roundsPath}/Ab12`), roundDoc()));
+    await assertFails(
+      updateDoc(doc(phoneOf(env, lea), `${roundsPath}/round1`), { correctedAt: threePm, free: 3 }),
+    );
+    await assertFails(
+      updateDoc(doc(phoneOf(env, sam), `${roundsPath}/round1`), { correctedAt: threePm, free: 3 }),
+    );
+    await assertFails(
+      updateDoc(doc(phoneOf(env, lea), `${roundsPath}/round2`), {
+        housesToMark: increment(-1),
+        housesVisited: increment(1),
+      }),
+    );
+  });
+
+  it('should let a member or an admin with « Rues » add a street and numbers', async () => {
+    await assertSucceeds(setDoc(doc(phoneOf(env, lea), `${streetsPath}/paix`), newStreetDoc()));
+    await assertSucceeds(
+      setDoc(doc(phoneOf(env, sam), `${streetsPath}/thizy`), newStreetDoc({ name: 'Rue de Thizy' })),
+    );
+    await assertSucceeds(updateFields(nationale(sam), [[['houses', '10'], houseEntry(10)]]));
+  });
+
+  it('should let them remove a number, rename and remove the street', async () => {
+    await assertSucceeds(
+      updateFields(nationale(), [
+        [['houses', '4bis', 'deletedAt'], threePm],
+        [['houses', '4bis', 'deletedBy'], lea],
+      ]),
+    );
+    await assertSucceeds(updateDoc(nationale(), { name: 'Rue Nationale Prolongée' }));
+    await assertSucceeds(updateDoc(nationale(), { deletedAt: threePm, deletedBy: lea }));
+  });
+
+  it('should let them change the part of a street', async () => {
+    await assertSucceeds(updateDoc(nationale(), { part: { odd: 'none', even: 'all' } }));
+  });
+
+  it('should let them lay a house out as a building, and a building back as a house', async () => {
+    await assertSucceeds(
+      updateFields(nationale(), [
+        ...mark('4bis', 'TO_DO'),
+        [['houses', '4bis', 'labelStyle'], 'FLOOR_AND_NUMBER'],
+        [['houses', '4bis', 'layout'], [{ esc: 'A', floor: 0, doors: ['01', '02'] }]],
+        [['houses', '4bis', 'dwellings', 'A0-01'], doorEntry()],
+        [['houses', '4bis', 'dwellings', 'A0-02'], doorEntry()],
+      ]),
+    );
+    await assertSucceeds(
+      updateFields(nationale(), [
+        ...mark('8', 'TO_DO'),
+        [['houses', '8', 'labelStyle'], deleteField()],
+        [['houses', '8', 'layout'], deleteField()],
+        [['houses', '8', 'dwellings'], deleteField()],
+      ]),
+    );
+  });
+
+  it('should still take the marks and tournées once the year is reopened', async () => {
+    await assertSucceeds(reopenYear(manu));
+
+    await assertSucceeds(updateFields(nationale(), mark('4bis', 'DONE')));
+    await assertSucceeds(setDoc(doc(phoneOf(env, lea), `${roundsPath}/Ab12`), roundDoc()));
   });
 });
 

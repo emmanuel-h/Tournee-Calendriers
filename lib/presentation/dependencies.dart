@@ -589,8 +589,9 @@ final openAsAdminProvider = Provider(
   (ref) => OpenAsAdmin(ref.watch(mySectorsStoreProvider)),
 );
 
-/// A new campaign (PLAN §5.10), for the screens to come: one secteur
-/// moved to a later year, or every secteur of a centre on one year.
+/// The year of a CS (PLAN §5.10, §5.22), for the CS page to come (#40):
+/// one secteur moved to a later year, every secteur of a centre ended,
+/// reopened or moved on one year, and whether a campaign is ended.
 final rollOverSectorProvider = Provider(
   (ref) => RollOverSector(ref.watch(campaignStoreProvider)),
 );
@@ -600,6 +601,23 @@ final startCampaignProvider = Provider(
     ref.watch(memberAccountProvider),
     ref.watch(campaignStoreProvider),
   ),
+);
+final endCampaignProvider = Provider(
+  (ref) => EndCampaign(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(campaignStoreProvider),
+  ),
+);
+final reopenCampaignProvider = Provider(
+  (ref) => ReopenCampaign(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(campaignStoreProvider),
+  ),
+);
+final watchCampaignEndedProvider = Provider(
+  (ref) => WatchCampaignEnded(ref.watch(sectorDirectoryProvider)),
 );
 final watchCampaignProvider = Provider(
   (ref) => WatchCampaign(ref.watch(sectorDirectoryProvider)),

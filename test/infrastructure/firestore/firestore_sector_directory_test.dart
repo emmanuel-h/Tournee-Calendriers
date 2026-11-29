@@ -15,6 +15,7 @@ import 'package:tournee_calendriers/domain/sector/sector_loss.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_sector_directory.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/sector_document_mapper.dart';
 
 import '../../domain/sector/my_sectors_fixtures.dart';
@@ -447,7 +448,7 @@ void main() {
       );
 
       expect(all, [
-        overviewOf(team(), leaId),
+        overviewOf(team(), leaId, campaignEnded: false),
         overviewOf(
           valueOf(
             Sector.create(
@@ -462,8 +463,56 @@ void main() {
             ),
           ),
           leaId,
+          campaignEnded: false,
         ),
       ]);
+    });
+
+    test('should tell each secteur whose current campaign is '
+        'ended', () async {
+      await db.doc('sectors/t49').set(sectorToDocument(team()));
+      await db.doc('sectors/t49/campaigns/2026').set({
+        ...firstCampaignDocument(team()),
+        'endedAt': Timestamp(1, 0),
+        'endedBy': 'uid-sam',
+      });
+      // Ended in a year the secteur no longer works on: it runs.
+      await db.doc('sectors/t12').set({
+        ...sectorToDocument(team()),
+        'number': 12,
+        'currentCampaign': 2027,
+      });
+      await db.doc('sectors/t12/campaigns/2026').set({
+        ...firstCampaignDocument(team()),
+        'endedAt': Timestamp(1, 0),
+        'endedBy': 'uid-sam',
+      });
+      await db
+          .doc('sectors/t12/campaigns/2027')
+          .set(nextCampaignDocument(from: campaign2026));
+
+      final all = valueOf(
+        await directory.allSectors(leaId, centres: villefrancheOnly),
+      );
+
+      expect(
+        {for (final sector in all) sector.id.value: sector.campaignEnded},
+        {'t49': true, 't12': false},
+      );
+    });
+
+    test('should leave out a secteur without a readable year, its campaign '
+        'unasked', () async {
+      await db.doc('sectors/t49').set({
+        ...sectorToDocument(team()),
+        'currentCampaign': 'next',
+      });
+
+      final all = valueOf(
+        await directory.allSectors(leaId, centres: villefrancheOnly),
+      );
+
+      expect(all, isEmpty);
     });
 
     test('should leave out a secteur it cannot read', () async {
@@ -635,6 +684,48 @@ void main() {
 
     test('should tell nothing of a secteur that is not there', () async {
       final seen = await yearsWhile(() async {});
+
+      expect(seen, isEmpty);
+    });
+  });
+
+  group('campaign ended', () {
+    const campaign2026Path = 'sectors/t49/campaigns/2026';
+
+    Future<List<bool>> endsWhile(Future<void> Function() change) async {
+      final seen = <bool>[];
+      final errors = <Object>[];
+      final subscription = directory
+          .watchCampaignEnded(sectorId, campaign2026)
+          .listen(seen.add, onError: errors.add);
+      await pumpEventQueue();
+      await change();
+      await pumpEventQueue();
+      await subscription.cancel();
+      expect(errors, isEmpty);
+      return seen;
+    }
+
+    test(
+      'should tell the campaign runs, then is ended, then reopened',
+      () async {
+        await db.doc(campaign2026Path).set(firstCampaignDocument(team()));
+
+        final seen = await endsWhile(() async {
+          await db.doc(campaign2026Path).update({
+            'endedAt': Timestamp(1, 0),
+            'endedBy': 'uid-sam',
+          });
+          await pumpEventQueue();
+          await db.doc(campaign2026Path).update(campaignReopenFields());
+        });
+
+        expect(seen, [false, true, false]);
+      },
+    );
+
+    test('should tell nothing of a campaign that is not there', () async {
+      final seen = await endsWhile(() async {});
 
       expect(seen, isEmpty);
     });

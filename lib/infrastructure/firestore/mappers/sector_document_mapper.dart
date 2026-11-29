@@ -46,6 +46,7 @@ import 'package:tournee_calendriers/domain/shared/geo_point.dart';
 import 'package:tournee_calendriers/domain/shared/insee_code.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/stored_values.dart';
 
 /// The document `sectors/{id}` of [sector]; its members are documents of
@@ -294,13 +295,19 @@ SectorLoss lossFromSectorRead({required bool refused, required bool exists}) =>
     refused || exists ? SectorLoss.removed : SectorLoss.deleted;
 
 /// What « Tous les secteurs » shows of [sector] to the admin [caller]
-/// (PLAN §5.12): its members and requests counted, and whether [caller] is
-/// in its team.
-SectorOverview overviewOf(Sector sector, MemberId caller) => SectorOverview(
+/// (PLAN §5.12): its members and requests counted, whether [caller] is in
+/// its team, and whether its current campaign is [campaignEnded] (PLAN
+/// §5.22).
+SectorOverview overviewOf(
+  Sector sector,
+  MemberId caller, {
+  required bool campaignEnded,
+}) => SectorOverview(
   id: sector.id,
   number: sector.number,
   centre: sector.centre,
   campaign: sector.currentCampaign,
+  campaignEnded: campaignEnded,
   activeMembers: sector.activeMembers.length,
   pendingRequests: sector.pendingMembers.length,
   callerIsActive: sector.memberOf(caller)?.isActive ?? false,
@@ -345,10 +352,16 @@ Map<String, Object?> sectorKeyDocument(Sector sector) => {
   'sectorId': sector.id.value,
 };
 
-/// The document `campaigns/{year}` of the campaign [sector] starts with.
-Map<String, Object?> firstCampaignDocument(Sector sector) => {
+/// The document `campaigns/{year}` of the campaign [sector] starts with:
+/// [ended] already, by its creator, when its CS's year is ended (PLAN
+/// §5.22).
+Map<String, Object?> firstCampaignDocument(
+  Sector sector, {
+  bool ended = false,
+}) => {
   'startedAt': Timestamp.fromDate(sector.createdAt),
   'previousYear': null,
+  if (ended) ...campaignEndFields(sector.createdBy),
 };
 
 /// The document `rescueCentres/{key}` of [centre].

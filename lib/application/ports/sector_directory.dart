@@ -1,3 +1,4 @@
+import 'package:tournee_calendriers/domain/sector/campaign_state.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/join_code.dart';
 import 'package:tournee_calendriers/domain/sector/join_request.dart';
@@ -55,7 +56,8 @@ final class JoinPreview {
 
 /// One secteur of the app as « Tous les secteurs » lists it for an admin
 /// (PLAN §5.12): « Secteur 12 · 2026 » under its centre, « 3 membres · 1
-/// demande en attente », « · vous en êtes membre ».
+/// demande en attente », « · vous en êtes membre »; and whether its CS
+/// ended that year (PLAN §5.22), which the CS page shows.
 final class SectorOverview {
   const SectorOverview({
     required this.id,
@@ -65,6 +67,7 @@ final class SectorOverview {
     required this.activeMembers,
     required this.pendingRequests,
     required this.callerIsActive,
+    this.campaignEnded = false,
   });
 
   final SectorId id;
@@ -73,6 +76,13 @@ final class SectorOverview {
 
   /// The year being worked on.
   final CampaignYear campaign;
+
+  /// Whether [campaign] was ended (« Terminer 2026 », PLAN §5.22).
+  final bool campaignEnded;
+
+  /// [campaign] and whether it is ended, as one value.
+  CampaignState get campaignState =>
+      CampaignState(year: campaign, isEnded: campaignEnded);
 
   /// How many members are in the team (accepted); 0 once all left.
   final int activeMembers;
@@ -90,6 +100,7 @@ final class SectorOverview {
       other.number == number &&
       other.centre == centre &&
       other.campaign == campaign &&
+      other.campaignEnded == campaignEnded &&
       other.activeMembers == activeMembers &&
       other.pendingRequests == pendingRequests &&
       other.callerIsActive == callerIsActive;
@@ -100,6 +111,7 @@ final class SectorOverview {
     number,
     centre,
     campaign,
+    campaignEnded,
     activeMembers,
     pendingRequests,
     callerIsActive,
@@ -108,7 +120,8 @@ final class SectorOverview {
   @override
   String toString() =>
       'SectorOverview(${id.value}, ${number.value}, ${centre.name}, '
-      '${campaign.value}, $activeMembers active, $pendingRequests pending, '
+      '${campaign.value}${campaignEnded ? ' ended' : ''}, '
+      '$activeMembers active, $pendingRequests pending, '
       'caller ${callerIsActive ? 'in' : 'out'})';
 }
 
@@ -235,6 +248,13 @@ abstract interface class SectorDirectory {
   /// may no longer read, or one without a readable year, tells nothing.
   Stream<CampaignYear> watchCurrentCampaign(SectorId sector);
 
+  /// Whether the campaign [year] of [sector] is ended (« Terminer 2026 »,
+  /// PLAN §5.22), now and after each change: ended, then open again when
+  /// the super admin reopens it. Read from the phone's copy first, so an
+  /// offline start knows it; a campaign the member may not read, or that
+  /// the phone never read, tells nothing.
+  Stream<bool> watchCampaignEnded(SectorId sector, CampaignYear year);
+
   /// Whether a secteur [number] already exists in [centre] (the same
   /// station, however written: `RescueCentre.isSameStationAs`), asked
   /// while the creator types (« Le secteur 49 du CS Villefranche existe
@@ -251,7 +271,8 @@ abstract interface class SectorDirectory {
 
   /// Every secteur of the centres de secours [centres], for an admin
   /// holding a permission in each (« Tous les secteurs », PLAN §5.12,
-  /// §5.23), in no particular order; [caller] is the admin asking, to tell
+  /// §5.23), each with whether its year is ended (PLAN §5.22), in no
+  /// particular order; [caller] is the admin asking, to tell
   /// the secteurs they are an active member of. Asked of the server, never
   /// answered from the phone's copy, which may miss secteurs: fails with
   /// [DirectoryFailure.noNetwork] offline, and with

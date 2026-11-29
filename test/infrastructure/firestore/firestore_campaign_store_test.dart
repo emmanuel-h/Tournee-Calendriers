@@ -13,6 +13,7 @@ import 'package:tournee_calendriers/domain/shared/change_stamp.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_campaign_store.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/sector_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_document_mapper.dart';
 
@@ -26,6 +27,8 @@ FirebaseException firestoreError(String code) =>
     FirebaseException(plugin: 'cloud_firestore', code: code);
 
 CampaignYear _year(int value) => valueOf(CampaignYear.create(value));
+
+final campaign2028 = _year(2028);
 
 /// Rue Gambetta, in the Corbeille since Paul deleted it.
 final _gambetta = valueOf(
@@ -213,6 +216,121 @@ void main() {
 
         expect(failureOf(written), failure);
         expect(await idsIn(_streets2027), isEmpty);
+      });
+    }
+  });
+
+  group('end', () {
+    const campaign2026Path = 'sectors/t49/campaigns/2026';
+
+    test('should end the current campaign, recording who, at the server\'s '
+        'time', () async {
+      valueOf(await store.end(sectorId, campaign2026, by: samId));
+
+      final campaign = (await stored(campaign2026Path))!;
+      expect(campaign['endedBy'], 'uid-sam');
+      expect(campaign['endedAt'], isA<Timestamp>());
+      expect(campaign['previousYear'], isNull);
+      expect(campaign['startedAt'], isA<Timestamp>());
+    });
+
+    test('should leave a campaign ended already as it was', () async {
+      await db.doc(campaign2026Path).update({
+        'endedAt': Timestamp(1, 0),
+        'endedBy': 'uid-manu',
+      });
+
+      valueOf(await store.end(sectorId, campaign2026, by: samId));
+
+      final campaign = (await stored(campaign2026Path))!;
+      expect(campaign['endedBy'], 'uid-manu');
+      expect(campaign['endedAt'], Timestamp(1, 0));
+    });
+
+    test('should leave a secteur another admin moved to another '
+        'year', () async {
+      await db.doc('sectors/t49').update({'currentCampaign': 2027});
+      await db
+          .doc('sectors/t49/campaigns/2027')
+          .set(nextCampaignDocument(from: campaign2026));
+
+      valueOf(await store.end(sectorId, campaign2026, by: samId));
+      valueOf(await store.end(sectorId, campaign2028, by: samId));
+
+      expect((await stored(campaign2026Path))!.containsKey('endedAt'), isFalse);
+      expect(
+        (await stored('sectors/t49/campaigns/2027'))!.containsKey('endedAt'),
+        isFalse,
+      );
+    });
+
+    test('should write nothing for a secteur deleted meanwhile, or a '
+        'campaign missing', () async {
+      await db.doc(campaign2026Path).delete();
+
+      valueOf(await store.end(sectorId, campaign2026, by: samId));
+      expect(await stored(campaign2026Path), isNull);
+
+      await db.doc('sectors/t49').delete();
+      valueOf(await store.end(sectorId, campaign2026, by: samId));
+      expect(await stored(campaign2026Path), isNull);
+    });
+
+    for (final (code, failure) in answers) {
+      test('should fail with ${failure.name} when the server answers '
+          '$code', () async {
+        failing(db.doc('sectors/t49'), code);
+
+        expect(
+          failureOf(await store.end(sectorId, campaign2026, by: samId)),
+          failure,
+        );
+      });
+    }
+  });
+
+  group('reopen', () {
+    const campaign2026Path = 'sectors/t49/campaigns/2026';
+
+    setUp(() async {
+      await db.doc(campaign2026Path).update({
+        'endedAt': Timestamp(1, 0),
+        'endedBy': 'uid-sam',
+      });
+    });
+
+    test('should remove both marks of the end, nothing else', () async {
+      valueOf(await store.reopen(sectorId, campaign2026));
+
+      final campaign = (await stored(campaign2026Path))!;
+      expect(campaign.keys, unorderedEquals(['startedAt', 'previousYear']));
+    });
+
+    test('should leave a campaign that runs as it was', () async {
+      await db.doc(campaign2026Path).set(firstCampaignDocument(team()));
+
+      valueOf(await store.reopen(sectorId, campaign2026));
+
+      expect(
+        (await stored(campaign2026Path))!.keys,
+        unorderedEquals(['startedAt', 'previousYear']),
+      );
+    });
+
+    test('should leave a secteur on another year', () async {
+      await db.doc('sectors/t49').update({'currentCampaign': 2027});
+
+      valueOf(await store.reopen(sectorId, campaign2026));
+
+      expect((await stored(campaign2026Path))!['endedBy'], 'uid-sam');
+    });
+
+    for (final (code, failure) in answers) {
+      test('should fail with ${failure.name} when the server answers '
+          '$code', () async {
+        failing(db.doc(campaign2026Path), code);
+
+        expect(failureOf(await store.reopen(sectorId, campaign2026)), failure);
       });
     }
   });

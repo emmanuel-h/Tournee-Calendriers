@@ -471,15 +471,18 @@ service cloud.firestore {
     // A new campaign starts (#39, PLAN §5.10): an admin with « Campagne »
     // in its CS moves
     // `currentCampaign` forward, alone, once the campaign it moves to holds
-    // its copies (isNextCampaign, isStreetCopy): that campaign's document
-    // must name the year left as its previous one, and the join preview
-    // must show the new year in the same write. Never back: a year left is
-    // frozen (its streets and tournées are written only while current).
+    // its copies (isNextCampaign, isStreetCopy) and the year it leaves is
+    // ended (#176, PLAN §5.22: « Démarrer » only after « Terminer »): that
+    // campaign's document must name the year left as its previous one, and
+    // the join preview must show the new year in the same write. Never
+    // back: a year left is frozen (its streets and tournées are written
+    // only while current).
     function isCampaignStart(sector, before, after) {
       return hasPermission(before.centreKey, 'campaign')
         && after.diff(before).affectedKeys().hasOnly(['currentCampaign'])
         && isCampaignYear(after.currentCampaign)
         && after.currentCampaign > before.currentCampaign
+        && isEnded(sector, string(before.currentCampaign))
         && getAfter(campaignPath(sector, string(after.currentCampaign))).data.previousYear
           == before.currentCampaign
         && getAfter(joinCodePath(after.joinCode)).data.campaign == after.currentCampaign;
@@ -865,14 +868,15 @@ service cloud.firestore {
     }
 
     // A change of a street (the table of PLAN §6.2): its name, its
-    // deletion (Corbeille), or its houses. The commune and
-    // the BAN id never change; the shape only by [isShapeFill].
-    function isStreetChange(sector, before, after) {
+    // deletion (Corbeille), or its houses, in the campaign [year]. The
+    // commune and the BAN id never change; the shape only by
+    // [isShapeFill].
+    function isStreetChange(sector, year, before, after) {
       return after.diff(before).affectedKeys().hasOnly(['name', 'deletedAt', 'deletedBy', 'houses'])
         && (after.name == before.name || isName(after.name, 150))
         && ((after.deletedAt == before.deletedAt && after.deletedBy == before.deletedBy)
           || isRemovalStamp(after))
-        && (after.houses == before.houses || isHousesChange(sector, before.houses, after.houses));
+        && (after.houses == before.houses || isHousesChange(sector, year, before.houses, after.houses));
     }
 
     // What a write may do to the `houses` map: change one house in place,
@@ -881,13 +885,13 @@ service cloud.firestore {
     // of the Corbeille past its 30 days (the purge). Restoring or purging
     // several numbers is sent one write per number by the adapter, so each
     // is checked.
-    function isHousesChange(sector, before, after) {
+    function isHousesChange(sector, year, before, after) {
       let changes = after.diff(before);
       let changed = changes.changedKeys().size();
       let added = changes.addedKeys().size();
       let removed = changes.removedKeys().size();
       return (changed == 1 && added == 0 && removed == 0
-          && isOneHouseEdited(sector, before.values().removeAll(after.values()),
+          && isOneHouseEdited(sector, year, before.values().removeAll(after.values()),
             after.values().removeAll(before.values())))
         || (changed == 0 && added == 1 && removed == 1
           && isMovedHouse(after.keys().removeAll(before.keys())[0], after))
@@ -901,18 +905,34 @@ service cloud.firestore {
     // the house is found by its value: the one old entry no longer there,
     // the one new entry not there before. Two entries never hold the same
     // value: each holds its own number.
-    function isOneHouseEdited(sector, olds, news) {
-      return olds.size() == 1 && news.size() == 1 && isHouseEdit(sector, olds[0], news[0]);
+    function isOneHouseEdited(sector, year, olds, news) {
+      return olds.size() == 1 && news.size() == 1 && isHouseEdit(sector, year, olds[0], news[0]);
     }
 
-    function isHouseEdit(sector, old, new) {
+    // What a mark changes on a house, or on a building itself (its own
+    // « repasser »): the status, its time, the tries, the calendars and
+    // the stamp, nothing of the layout.
+    function markFields() {
+      return ['status', 'comeBack', 'tries', 'calendars', 'by', 'at'];
+    }
+
+    // One house changed in place: removed or restored (the Corbeille), a
+    // door marked, the house marked, or laid out as a building (or back to
+    // a single house). Once the campaign [year] is ended (#176, PLAN
+    // §5.22), a mark is refused: a door, or a house whose layout does not
+    // change. Laying a building out stays allowed (the setup), whatever it
+    // writes of its own marks: it is to do itself (isBuilding), and so are
+    // the doors of a new layout.
+    function isHouseEdit(sector, year, old, new) {
       let fields = new.diff(old).affectedKeys();
       return (fields.hasOnly(['deletedAt', 'deletedBy']) && isNumberRemoval(sector, new))
         || (fields.hasOnly(['dwellings'])
-          && isOneDoorEdited(old.dwellings, new.dwellings))
-        || (fields.hasOnly(['status', 'comeBack', 'tries', 'calendars', 'by', 'at'].concat(buildingFields()))
+          && isOneDoorEdited(old.dwellings, new.dwellings)
+          && !isEnded(sector, year))
+        || (fields.hasOnly(markFields().concat(buildingFields()))
           && isHouse(new)
-          && isCallerStamp(new.by, new.at));
+          && isCallerStamp(new.by, new.at)
+          && (fields.hasAny(buildingFields()) || !isEnded(sector, year)));
     }
 
     // One door marked, its time set, or put back by an undo: the door
@@ -999,20 +1019,61 @@ service cloud.firestore {
       return year.matches('20[0-9]{2}');
     }
 
+    // Whether the campaign [year] of [sector] is ended (#176, PLAN
+    // §5.22): its CS ran « Terminer », and it holds who ended it and when.
+    // Its marks, tournées and dons are then refused, its setup stays
+    // editable; « Démarrer » the next year needs it. A campaign stored
+    // before #176 never is.
+    function isEnded(sector, year) {
+      return 'endedAt' in get(campaignPath(sector, year)).data;
+    }
+
+    // The mark of an end, exactly: when (the server's time: an end needs
+    // the network) and who, the caller.
+    function isEndMark(data) {
+      return data.endedAt == request.time && data.endedBy == uid();
+    }
+
+    // « Terminer 2026 » (#176, PLAN §5.22): an admin with « Campagne » in
+    // its CS ends the secteur's current campaign, adding the mark of its
+    // end and nothing else, once.
+    function isCampaignEnd(sector, year, before, after) {
+      return mayIn(sector, 'campaign')
+        && year == string(get(sectorPath(sector)).data.currentCampaign)
+        && !('endedAt' in before)
+        && after.diff(before).affectedKeys().hasOnly(['endedAt', 'endedBy'])
+        && isEndMark(after);
+    }
+
+    // « Rouvrir 2026 » (#176, PLAN §5.23): the super admin (the global
+    // `admins`), holding « Campagne » in the secteur's CS too (a global
+    // permission gives no power over a secteur on its own), removes the
+    // mark of the end of the current campaign: the next year has not
+    // started then. Nothing else changes.
+    function isCampaignReopening(sector, year, before, after) {
+      return holdsGlobal('admins')
+        && mayIn(sector, 'campaign')
+        && year == string(get(sectorPath(sector)).data.currentCampaign)
+        && 'endedAt' in before
+        && after.diff(before).affectedKeys().hasOnly(['endedAt', 'endedBy'])
+        && !('endedAt' in after)
+        && !('endedBy' in after);
+    }
+
     // A campaign after the secteur's current one (#39, PLAN §5.10), not
-    // yet started: an admin with « Campagne » writes it, then the copies of
-    // the current
+    // yet started: once the current one is ended (#176, PLAN §5.22), an
+    // admin with « Campagne » writes it, then the copies of the current
     // one's streets (isStreetCopy), then moves `currentCampaign` to it
-    // (isCampaignStart). A secteur behind the others of its centre jumps
-    // to their next year, so any later year will do. It names the year it
-    // is copied from.
+    // (isCampaignStart). Any later year will do. It names the year it is
+    // copied from.
     function isNextCampaign(sector, year, data) {
       return mayIn(sector, 'campaign')
         && isYearId(year)
         && int(year) > get(sectorPath(sector)).data.currentCampaign
         && hasExactly(data, ['startedAt', 'previousYear'])
         && data.startedAt is timestamp
-        && data.previousYear == get(sectorPath(sector)).data.currentCampaign;
+        && data.previousYear == get(sectorPath(sector)).data.currentCampaign
+        && isEnded(sector, string(get(sectorPath(sector)).data.currentCampaign));
     }
 
     // A street of the secteur's current campaign copied into a later one
@@ -1303,16 +1364,23 @@ service cloud.firestore {
       match /campaigns/{year} {
         allow read: if isMemberOrReader(sector);
         // The first campaign, written by the creator (an admin) with the
-        // secteur; or a later one, before the secteur moves to it
-        // (isNextCampaign, #39). An admin deletes one: with the secteur, or
-        // a year no longer kept (isGoneWithSectorOrYear, PLAN §5.10).
+        // secteur, ended already when its CS's year is (#176, PLAN §5.22:
+        // the rules cannot read the other secteurs, the app tells); or a
+        // later one, before the secteur moves to it (isNextCampaign, #39).
+        // Ended (isCampaignEnd) and reopened (isCampaignReopening) while
+        // current. An admin deletes one: with the secteur, or a year no
+        // longer kept (isGoneWithSectorOrYear, PLAN §5.10).
         allow create: if (mayCreateSectorIn(getAfter(sectorPath(sector)).data.centreKey)
-          && hasExactly(request.resource.data, ['startedAt', 'previousYear'])
+          && (hasExactly(request.resource.data, ['startedAt', 'previousYear'])
+            || (hasExactly(request.resource.data, ['startedAt', 'previousYear', 'endedAt', 'endedBy'])
+              && isEndMark(request.resource.data)))
           && request.resource.data.startedAt is timestamp
           && request.resource.data.previousYear == null
           && getAfter(sectorPath(sector)).data.createdBy == uid()
           && year == string(getAfter(sectorPath(sector)).data.currentCampaign))
           || isNextCampaign(sector, year, request.resource.data);
+        allow update: if isCampaignEnd(sector, year, resource.data, request.resource.data)
+          || isCampaignReopening(sector, year, resource.data, request.resource.data);
         allow delete: if isGoneWithSectorOrYear(sector, year);
 
         match /streets/{street} {
@@ -1325,7 +1393,7 @@ service cloud.firestore {
             || isStreetCopy(sector, year, street, request.resource.data);
           allow update: if (isMemberOr(sector, 'streets')
             && year == string(get(sectorPath(sector)).data.currentCampaign)
-            && (isStreetChange(sector, resource.data, request.resource.data)
+            && (isStreetChange(sector, year, resource.data, request.resource.data)
               || isShapeFill(resource.data, request.resource.data)
               || isPartChange(resource.data, request.resource.data)))
             || isStreetCopy(sector, year, street, request.resource.data);
@@ -1342,22 +1410,26 @@ service cloud.firestore {
 
         // A validated tournée: created once by an active member at the
         // time of the write (an admin visiting runs none), in the
-        // secteur's current campaign (#145). Sending it again (a second
-        // `set` of the same id) is an update, refused: the first stays.
-        // Then corrected, or its forgotten houses settled (#168), by any
-        // active member or admin with « Campagne » (a summary names no
-        // member, so the rules cannot tell who validated it), in the
-        // current campaign only. It goes only with its secteur (or its
-        // campaign), which only an admin deletes.
+        // secteur's current campaign (#145), while it is not ended (#176:
+        // a tournée still open or unsent then is refused, PLAN §5.16).
+        // Sending it again (a second `set` of the same id) is an update,
+        // refused: the first stays. Then corrected, or its forgotten houses
+        // settled (#168), by any active member or admin with « Campagne »
+        // (a summary names no member, so the rules cannot tell who
+        // validated it), in the current campaign only, not ended. It goes
+        // only with its secteur (or its campaign), which only an admin
+        // deletes.
         match /rounds/{round} {
           allow read: if isMemberOrReader(sector);
           allow create: if isActiveMember(sector)
             && isId(round)
             && year == string(get(sectorPath(sector)).data.currentCampaign)
             && exists(campaignPath(sector, year))
+            && !isEnded(sector, year)
             && isRoundSummary(request.resource.data);
           allow update: if isMemberOr(sector, 'campaign')
             && year == string(get(sectorPath(sector)).data.currentCampaign)
+            && !isEnded(sector, year)
             && isCorrectedRound(request.resource.data)
             && (isRoundCorrection(resource.data, request.resource.data)
               || isForgottenHouseSettled(resource.data, request.resource.data));

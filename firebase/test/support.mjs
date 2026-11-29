@@ -199,6 +199,16 @@ export const previewDoc = (overrides = {}) => ({
 /** firstCampaignDocument. */
 export const campaignDoc = () => ({ startedAt: twoPm, previousYear: null });
 
+/**
+ * The first campaign once [uid] ended it (« Terminer », #176): the time
+ * and who, as campaignEndFields writes them (the time is the server's).
+ */
+export const endedCampaignDoc = (uid) => ({
+  ...campaignDoc(),
+  endedAt: threePm,
+  endedBy: uid,
+});
+
 /** houseEntry of a single house, unmarked unless [overrides] says. */
 export const houseEntry = (n, overrides = {}) => ({
   n,

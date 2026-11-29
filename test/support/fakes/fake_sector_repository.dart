@@ -139,9 +139,17 @@ final class FakeSectorRepository implements SectorRepository {
     return controller.stream;
   }
 
+  /// Whether each secteur of [added] was stored with its first campaign
+  /// ended, in the same order.
+  final addedEnded = <bool>[];
+
   @override
-  Future<Result<Sector, AddSectorFailure>> add(Sector sector) async {
+  Future<Result<Sector, AddSectorFailure>> add(
+    Sector sector, {
+    bool campaignEnded = false,
+  }) async {
     added.add(sector);
+    addedEnded.add(campaignEnded);
     if (addFailure case final failure?) return Err(failure);
     final stored = switch (addCodeTaken) {
       final code? => _withCode(sector, code),

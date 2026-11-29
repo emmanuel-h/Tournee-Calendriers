@@ -2,6 +2,7 @@ import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/use_cases/create_sector.dart';
 import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_state.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
@@ -102,6 +103,7 @@ void main() {
     /// `2`…`7` in the alphabet).
     Future<Result<Sector, CreateSectorFailure>> createIn([
       RescueCentre? centre,
+      bool campaignEnded = false,
     ]) =>
         CreateSector(
           sectors,
@@ -118,6 +120,7 @@ void main() {
           campaign: campaign2026,
           creatorName: nameOf('Manu'),
           communes: [villefrancheCommune, gleizeCommune],
+          campaignEnded: campaignEnded,
         );
 
     Future<Sector> create() async => valueOf(await createIn());
@@ -126,6 +129,7 @@ void main() {
       final created = await create();
 
       expect(sectors.added, [created]);
+      expect(sectors.addedEnded, [false]);
       expect(created.id, SectorId('sector-1'));
       expect(created.number, number49);
       expect(created.centre, csVillefranche);
@@ -142,6 +146,14 @@ void main() {
           acceptance: ChangeStamp(by: manuId, at: now),
         ),
       ]);
+    });
+
+    test('should store its first campaign ended in a CS whose year is '
+        'ended', () async {
+      final created = valueOf(await createIn(csVillefranche, true));
+
+      expect(sectors.added, [created]);
+      expect(sectors.addedEnded, [true]);
     });
 
     test(
@@ -364,8 +376,9 @@ void main() {
     SectorOverview overview(
       String id,
       RescueCentre centre,
-      CampaignYear campaign,
-    ) => SectorOverview(
+      CampaignYear campaign, {
+      bool ended = false,
+    }) => SectorOverview(
       id: SectorId(id),
       number: number49,
       centre: centre,
@@ -373,6 +386,7 @@ void main() {
       activeMembers: 2,
       pendingRequests: 0,
       callerIsActive: false,
+      campaignEnded: ended,
     );
 
     setUp(() {
@@ -380,7 +394,7 @@ void main() {
       account = FakeMemberAccount(signedInMember: manuId);
     });
 
-    Future<Result<CampaignYear?, DirectoryFailure>> read() =>
+    Future<Result<CampaignState?, DirectoryFailure>> read() =>
         ReadCentreYear(directory, account)(csVillefranche);
 
     test('should give the year all the secteurs of the CS work on', () async {
@@ -394,11 +408,40 @@ void main() {
         overview('s3', csGleize, campaign2026),
       ];
 
-      expect(valueOf(await read()), campaign2027);
+      expect(
+        valueOf(await read()),
+        CampaignState(year: campaign2027, isEnded: false),
+      );
       expect(directory.allAsked, [manuId]);
       expect(directory.allCentresAsked, [
         {csVillefranche.key},
       ]);
+    });
+
+    test('should tell the year is ended once every secteur of the CS has '
+        'it ended', () async {
+      directory.overviews = [
+        overview('s1', csVillefranche, campaign2027, ended: true),
+        overview('s2', csVillefranche, campaign2027, ended: true),
+      ];
+
+      expect(
+        valueOf(await read()),
+        CampaignState(year: campaign2027, isEnded: true),
+      );
+    });
+
+    test('should tell the year still runs while a secteur has it '
+        'running', () async {
+      directory.overviews = [
+        overview('s1', csVillefranche, campaign2027, ended: true),
+        overview('s2', csVillefranche, campaign2027),
+      ];
+
+      expect(
+        valueOf(await read()),
+        CampaignState(year: campaign2027, isEnded: false),
+      );
     });
 
     test('should give no year to a CS without secteur', () async {
@@ -420,7 +463,7 @@ void main() {
       account = FakeMemberAccount(nextMember: leaId);
       directory.overviews = [overview('s1', csVillefranche, campaign2026)];
 
-      expect(valueOf(await read()), campaign2026);
+      expect(valueOf(await read())?.year, campaign2026);
       expect(account.signInCalls, 1);
       expect(directory.allAsked, [leaId]);
     });

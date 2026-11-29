@@ -141,21 +141,27 @@ final class CentreYearLoading extends CentreYear {
 }
 
 /// The CS picked works on [year]: the new secteur is created in it,
-/// « 2026 (celle du CS) », not to be changed.
+/// « 2026 (celle du CS) », not to be changed; ended when the CS [ended] it
+/// (PLAN §5.22: secteurs follow the CS).
 final class CentreYearOfCentre extends CentreYear {
-  const CentreYearOfCentre(this.year);
+  const CentreYearOfCentre(this.year, {this.ended = false});
 
   final CampaignYear year;
 
+  /// Whether the CS ended [year] (« Terminer »): the new secteur's first
+  /// campaign is created ended too.
+  final bool ended;
+
   @override
   bool operator ==(Object other) =>
-      other is CentreYearOfCentre && other.year == year;
+      other is CentreYearOfCentre && other.year == year && other.ended == ended;
 
   @override
-  int get hashCode => year.hashCode;
+  int get hashCode => Object.hash(year, ended);
 
   @override
-  String toString() => 'CentreYearOfCentre(${year.value})';
+  String toString() =>
+      'CentreYearOfCentre(${year.value}${ended ? ', ended' : ''})';
 }
 
 /// What the name typed for « + Nouveau centre de secours » would give.
@@ -346,6 +352,12 @@ final class NewSectorState {
     CentreYearOfCentre(:final year) => year,
     CentreYearOpen() => year,
     CentreYearLoading() => null,
+  };
+
+  /// Whether the secteur is created in a year its CS ended (PLAN §5.22).
+  bool get campaignEnded => switch (centreYear) {
+    CentreYearOfCentre(:final ended) => ended,
+    CentreYearOpen() || CentreYearLoading() => false,
   };
 
   /// « Créer » can be pressed.

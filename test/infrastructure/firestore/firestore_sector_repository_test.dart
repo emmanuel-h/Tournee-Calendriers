@@ -117,6 +117,16 @@ void main() {
       expect(await stored('sectors/t49/names/manu'), {'member': 'uid-manu'});
     });
 
+    test('should store its first campaign ended by the creator when told '
+        'its CS\'s year is', () async {
+      valueOf(await repository().add(created, campaignEnded: true));
+
+      final campaign = (await stored('sectors/t49/campaigns/2026'))!;
+      expect(campaign['endedBy'], 'uid-manu');
+      expect(campaign['endedAt'], isA<Timestamp>());
+      expect(campaign['previousYear'], isNull);
+    });
+
     test('should refuse a number already taken in the same station', () async {
       // Written « CIS Villefranche » by someone else: the same station.
       await db.doc('sectorKeys/villefranche_49').set({'sectorId': 'other'});
