@@ -6,11 +6,14 @@ import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/building/dwelling.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
+import 'package:tournee_calendriers/presentation/admins/admin_form_state.dart';
 import 'package:tournee_calendriers/presentation/building/building_grid_notifier.dart';
 import 'package:tournee_calendriers/presentation/launch/launch_place.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/screens/add_streets/add_streets_screen.dart';
 import 'package:tournee_calendriers/ui/screens/add_streets/manual_street_screen.dart';
+import 'package:tournee_calendriers/ui/screens/admins/admin_form_screen.dart';
+import 'package:tournee_calendriers/ui/screens/admins/admins_screen.dart';
 import 'package:tournee_calendriers/ui/screens/all_sectors/all_sectors_screen.dart';
 import 'package:tournee_calendriers/ui/screens/building/adjust_doors_screen.dart';
 import 'package:tournee_calendriers/ui/screens/come_backs/come_backs_screen.dart';
@@ -141,6 +144,20 @@ GoRouter buildAppRouter({
     GoRoute(
       path: AppRoutes.changelog,
       builder: (context, state) => const ChangelogScreen(),
+    ),
+    // Pushed by « Administrateurs › » of Paramètres (the super admin).
+    GoRoute(
+      path: AppRoutes.admins,
+      builder: (context, state) => const AdminsScreen(),
+    ),
+    // Pushed by Administrateurs with the form's subject as `extra`; a link
+    // without one (nothing to start from) goes to the list.
+    GoRoute(
+      path: AppRoutes.adminForm,
+      redirect: (context, state) =>
+          state.extra is AdminFormSubject ? null : AppRoutes.admins,
+      builder: (context, state) =>
+          AdminFormScreen(subject: state.extra! as AdminFormSubject),
     ),
     GoRoute(
       path: AppRoutes.trash,

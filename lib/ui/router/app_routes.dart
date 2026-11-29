@@ -76,6 +76,13 @@ abstract final class AppRoutes {
 
   /// « Nouveautés », pushed by the version row of Paramètres.
   static const changelog = '/parametres/nouveautes';
+
+  /// « Administrateurs » (§5.23), pushed by Paramètres for the super admin.
+  static const admins = '/parametres/administrateurs';
+
+  /// « Nouvel administrateur » or « Modifier » (§5.23), pushed by
+  /// Administrateurs with what the form starts from as `extra`.
+  static const adminForm = '/parametres/administrateurs/fiche';
   static const trash = '/corbeille';
 
   /// « Dons de la tournée » (§5.13), pushed by « Voir les dons › ».

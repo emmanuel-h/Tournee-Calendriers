@@ -15,6 +15,7 @@ import {
   getDocs,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -217,6 +218,93 @@ describe('the admin documents, written by the super admin (PLAN §5.23)', () => 
     await assertFails(
       getDocs(query(collection(phoneOf(env, manu), 'sectors'), where('centreKey', 'in', ['villefranche']))),
     );
+  });
+});
+
+describe('the writes of the Administrateurs screen (#180)', () => {
+  // Exactly what FirestoreAdminDirectory sends: a transaction that reads
+  // the document, then creates it, writes it back whole with the new name,
+  // CS and time, or deletes it; the times are the server's.
+
+  /** Runs [write] in a transaction of [uid]'s phone on `admins/{admin}`. */
+  function inTransaction(uid, admin, write) {
+    const db = phoneOf(env, uid);
+    const ref = doc(db, `admins/${admin}`);
+    return runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      write(transaction, ref, snapshot);
+    });
+  }
+
+  /** The adapter's « Ajouter » (newAdminDocument). */
+  const add = (uid, admin, by = uid) =>
+    inTransaction(uid, admin, (transaction, ref) =>
+      transaction.set(ref, {
+        name: 'Nina',
+        addedAt: serverTimestamp(),
+        addedBy: by,
+        updatedAt: serverTimestamp(),
+        centres: { gleize: ['campaign', 'streets'], villefranche: ['teams'] },
+      }),
+    );
+
+  /** The adapter's « Enregistrer » (changedAdminDocument). */
+  const change = (uid, admin, name = 'Samuel', centres = { gleize: ['sectors'] }) =>
+    inTransaction(uid, admin, (transaction, ref, snapshot) =>
+      transaction.set(ref, {
+        ...snapshot.data(),
+        name,
+        updatedAt: serverTimestamp(),
+        centres,
+      }),
+    );
+
+  /** The adapter's « Retirer ». */
+  const remove = (uid, admin) =>
+    inTransaction(uid, admin, (transaction, ref) => transaction.delete(ref));
+
+  it('should let the super admin add an admin', async () => {
+    await assertSucceeds(add(manu, 'k3Jx9vQe2LmT8pWzR1cYb6NdHa4s'));
+  });
+
+  it('should refuse anyone else adding one', async () => {
+    await assertFails(add(sam, 'k3Jx9vQe2LmT8pWzR1cYb6NdHa4s'));
+    await assertFails(add(lea, 'k3Jx9vQe2LmT8pWzR1cYb6NdHa4s'));
+  });
+
+  it('should let the super admin change another admin, and remove a CS', async () => {
+    await assertSucceeds(change(manu, sam, 'Samuel', {}));
+  });
+
+  it('should let the super admin change their own CS, the console\'s fields kept', async () => {
+    await assertSucceeds(change(manu, manu, 'Manu', { gleize: ['teams'] }));
+  });
+
+  it('should let the super admin name their own console document that had no name', async () => {
+    await seed(env, `admins/${manu}`, { global: ['admins', 'centres'] });
+
+    await assertSucceeds(change(manu, manu, 'Manu', { villefranche: allPermissions }));
+  });
+
+  it('should refuse changing another document holding a global permission', async () => {
+    await seed(env, 'admins/other', { global: ['centres'], centres: {} });
+
+    await assertFails(change(manu, 'other'));
+  });
+
+  it('should refuse an admin without « admins » changing their own document', async () => {
+    await assertFails(change(sam, sam, 'Sam', { gleize: allPermissions }));
+  });
+
+  it('should let the super admin remove an admin, never their own document', async () => {
+    await assertSucceeds(remove(manu, sam));
+    await assertFails(remove(manu, manu));
+  });
+
+  it('should refuse anyone else removing one', async () => {
+    await assertFails(remove(sam, lea));
+    await seed(env, 'admins/nina', adminDoc('Nina', { villefranche: ['teams'] }));
+    await assertFails(remove(sam, 'nina'));
   });
 });
 

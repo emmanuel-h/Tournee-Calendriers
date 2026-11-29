@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
 import 'package:tournee_calendriers/presentation/account/device_id_state.dart';
+import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
+import 'package:tournee_calendriers/presentation/admins/admins_notifier.dart';
+import 'package:tournee_calendriers/presentation/admins/admins_state.dart';
 import 'package:tournee_calendriers/presentation/my_sectors/my_sectors_notifier.dart';
 import 'package:tournee_calendriers/presentation/reminders/reminders_notifier.dart';
 import 'package:tournee_calendriers/presentation/settings/settings_notifier.dart';
@@ -28,7 +31,9 @@ import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 /// Paramètres (⚙, PLAN §5.9, Settings mockup): the member's first name and
 /// « Mes secteurs », « VOS NOMS PAR SECTEUR » when a secteur knows the
 /// member under another name (#148, SettingsNameTaken mockup),
-/// « RAPPELS » (#82, SettingsReminders mockup), then the theme, the privacy page, the version (a tap
+/// « RAPPELS » (#82, SettingsReminders mockup), « ADMINISTRATION » →
+/// « Administrateurs » for the super admin only (PLAN §5.23, SettingsSuper
+/// mockup), then the theme, the privacy page, the version (a tap
 /// opens « Nouveautés »), the licences, the phone's uid (« Identifiant de
 /// l'appareil », PLAN §5.12) and the data credits. « Écrire au développeur »
 /// opens the phone's mail app (#118). Works offline; the
@@ -48,6 +53,9 @@ final class SettingsScreen extends ConsumerWidget {
     final sector = ref.watch(currentSectorProvider);
     // Watching it signs the phone in (`accountProvider`).
     final deviceId = ref.watch(deviceIdProvider);
+    final superAdmin = ref.watch(
+      adminProvider.select((grants) => grants.role == AdminRole.superAdmin),
+    );
     // Null only for a build without a version in `pubspec.yaml`.
     const version = appBuildName ?? '';
     return Scaffold(
@@ -106,6 +114,12 @@ final class SettingsScreen extends ConsumerWidget {
             // « Rappels pour repasser » (#82, PLAN §5.17).
             SectionHeader(l10n.settingsReminders),
             const _RowGroup(children: [_RemindersRow()]),
+            // Only the holder of the global `admins` sees it: nothing else
+            // in the app reveals the role (PLAN §5.23).
+            if (superAdmin) ...[
+              SectionHeader(l10n.settingsAdministration),
+              const _RowGroup(children: [_AdminsRow()]),
+            ],
             SectionHeader(l10n.settingsApplication),
             _RowGroup(
               children: [
@@ -163,6 +177,30 @@ final class SettingsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// « Administrateurs   3 › » (SettingsSuper mockup): opens the list. The
+/// count of the other administrators shows once the server has listed
+/// them; none offline, where the list says why it cannot show.
+final class _AdminsRow extends ConsumerWidget {
+  const _AdminsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    // Watching it asks the server while Paramètres shows; the list opened
+    // from here shares the answer, and asks again after each change.
+    final admins = ref.watch(adminsProvider);
+    return _SettingRow(
+      key: const Key('settings.admins'),
+      label: l10n.settingsAdmins,
+      value: switch (admins) {
+        AdminsShown(:final others) => '$others',
+        AdminsLoading() || AdminsOffline() || AdminsRefused() => null,
+      },
+      onTap: () => context.push(AppRoutes.admins),
     );
   }
 }

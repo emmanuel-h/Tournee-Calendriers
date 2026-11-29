@@ -14,6 +14,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tournee_calendriers/application/ports/address_directory.dart';
+import 'package:tournee_calendriers/application/ports/admin_directory.dart';
 import 'package:tournee_calendriers/application/ports/admin_status.dart';
 import 'package:tournee_calendriers/application/ports/campaign_store.dart';
 import 'package:tournee_calendriers/application/ports/clock.dart';
@@ -58,6 +59,7 @@ import 'package:tournee_calendriers/application/use_cases/join_sector.dart';
 import 'package:tournee_calendriers/application/use_cases/list_commune_streets.dart';
 import 'package:tournee_calendriers/application/use_cases/look_up_street.dart';
 import 'package:tournee_calendriers/application/use_cases/look_up_street_shape.dart';
+import 'package:tournee_calendriers/application/use_cases/manage_admins.dart';
 import 'package:tournee_calendriers/application/use_cases/mark_dwelling.dart';
 import 'package:tournee_calendriers/application/use_cases/my_sectors.dart';
 import 'package:tournee_calendriers/application/use_cases/observe_corbeille.dart';
@@ -161,6 +163,12 @@ final sectorRepositoryProvider = Provider<SectorRepository>(
 );
 final adminStatusProvider = Provider<AdminStatus>(
   (ref) => _unbound('AdminStatus'),
+);
+
+/// The administrators, for the super admin's Administrateurs screen (PLAN
+/// §5.23).
+final adminDirectoryProvider = Provider<AdminDirectory>(
+  (ref) => _unbound('AdminDirectory'),
 );
 
 /// The campaigns of the secteurs on the server, for an admin starting a
@@ -545,6 +553,30 @@ final observeAdminStatusProvider = Provider(
 );
 final isMemberAdminProvider = Provider(
   (ref) => IsMemberAdmin(ref.watch(adminStatusProvider)),
+);
+final listAdminsProvider = Provider(
+  (ref) => ListAdmins(
+    ref.watch(adminDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
+);
+final addAdminProvider = Provider(
+  (ref) => AddAdmin(
+    ref.watch(adminDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
+);
+final changeAdminProvider = Provider(
+  (ref) => ChangeAdmin(
+    ref.watch(adminDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
+);
+final removeAdminProvider = Provider(
+  (ref) => RemoveAdmin(
+    ref.watch(adminDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
 );
 final listAllSectorsProvider = Provider(
   (ref) => ListAllSectors(

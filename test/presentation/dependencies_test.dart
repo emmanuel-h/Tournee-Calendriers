@@ -220,6 +220,7 @@ void main() {
       'UnreadableStreets': unreadableStreetsProvider,
       'Random': randomProvider,
       'AdminStatus': adminStatusProvider,
+      'AdminDirectory': adminDirectoryProvider,
       'StreetsDownload': streetsDownloadProvider,
       'OfflineMapStore': offlineMapStoreProvider,
       'SectorDownloads': sectorDownloadsProvider,

@@ -5054,6 +5054,288 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'{count, plural, one{1 maison à repasser aujourd\'hui} other{{count} maisons à repasser aujourd\'hui}}'**
   String reminderOfDay(int count);
+
+  /// Section of Paramètres (shown in capitals), only on the phone holding the global « admins » permission (PLAN §5.23, SettingsSuper mockup). Nothing else reveals the role.
+  ///
+  /// In fr, this message translates to:
+  /// **'Administration'**
+  String get settingsAdministration;
+
+  /// The row of « ADMINISTRATION » in Paramètres: opens the Administrateurs screen. Its value is the number of the other administrators, once listed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Administrateurs'**
+  String get settingsAdmins;
+
+  /// Under the title of the Administrateurs screen (Admins mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Ils gèrent les centres de secours qui leur sont confiés.'**
+  String get adminsSubtitle;
+
+  /// The super admin's own row in Administrateurs.
+  ///
+  /// In fr, this message translates to:
+  /// **'{name} (vous)'**
+  String adminsYou(String name);
+
+  /// The name of an administrator added in the Firebase console without one (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans nom'**
+  String get adminsNoName;
+
+  /// Joins the parts under an administrator's name: « Super administrateur · CS Villefranche : tout ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{first} · {next}'**
+  String adminsJoin(String first, String next);
+
+  /// Joins the permissions of one CS: « Campagne, Rues ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{first}, {next}'**
+  String adminsComma(String first, String next);
+
+  /// One CS of an administrator holding the four permissions there.
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} : tout'**
+  String adminsCentreAll(String centre);
+
+  /// One CS of an administrator and the permissions held there.
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} : {permissions}'**
+  String adminsCentrePermissions(String centre, String permissions);
+
+  /// Under an administrator holding no permission in any CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'aucune permission'**
+  String get adminsNoPermission;
+
+  /// The button under the list of Administrateurs (with a + icon): opens « Nouvel administrateur ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un administrateur'**
+  String get adminsAdd;
+
+  /// Screen-reader name and tooltip of the ⋮ of an administrator's row.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plus d\'actions pour {name}'**
+  String adminsOptions(String name);
+
+  /// Item of the ⋮ of an administrator: opens the form with their name and CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier'**
+  String get adminsChange;
+
+  /// Item of the ⋮ of an administrator (never on the super admin's own row): asks, then removes them.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer'**
+  String get adminsRemove;
+
+  /// Title of the confirmation of « Retirer » (AdminRemove mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer {name} ?'**
+  String adminsRemoveTitle(String name);
+
+  /// Body of « Retirer Léa ? »: the CS they lose, joined with « ni ». Worded so it needs no « il » / « elle ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{name} ne pourra plus gérer {centres}, mais restera membre de ses secteurs.'**
+  String adminsRemoveBody(String name, String centres);
+
+  /// Body of « Retirer Léa ? » for an administrator holding no CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'{name} perdra son accès d\'administration, mais restera membre de ses secteurs.'**
+  String adminsRemoveBodyNoCentre(String name);
+
+  /// Muted line under the body of « Retirer Léa ? » (AdminRemove mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Effet immédiat, même sur son téléphone hors ligne dès qu\'il se reconnecte.'**
+  String get adminsRemoveAside;
+
+  /// Joins the last CS to the others in « … ne pourra plus gérer CS Villefranche ni CS Gleizé ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{first} ni {last}'**
+  String adminsNi(String first, String last);
+
+  /// Administrateurs, or a message of its form, when the server refused because the phone no longer holds the global « admins ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous n\'êtes plus super administrateur.'**
+  String get adminsRefused;
+
+  /// Under the form or in a snackbar when adding, changing or removing an administrator found no network: nothing was sent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de réseau : rien n\'a changé. Réessayez une fois connecté.'**
+  String get adminsNoNetwork;
+
+  /// Under « Nouvel administrateur » when the identifier is already an administrator's (the super admin's own included).
+  ///
+  /// In fr, this message translates to:
+  /// **'Cet appareil est déjà administrateur.'**
+  String get adminsAlreadyAdmin;
+
+  /// Under the form of « Modifier » when the administrator was removed meanwhile.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cet administrateur a été retiré entre-temps.'**
+  String get adminsGone;
+
+  /// When the app refuses to change or remove a document holding a global permission (never offered by the screen).
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce compte ne se change que dans la console Firebase.'**
+  String get adminsConsoleOnly;
+
+  /// The « campaign » permission (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Campagne'**
+  String get permissionCampaign;
+
+  /// The « sectors » permission (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Secteurs'**
+  String get permissionSectors;
+
+  /// The « teams » permission (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Équipes'**
+  String get permissionTeams;
+
+  /// The « streets » permission (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Rues'**
+  String get permissionStreets;
+
+  /// Under « Campagne » in the administrator form (AdminEdit mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'terminer, démarrer l\'année'**
+  String get permissionCampaignHint;
+
+  /// Under « Secteurs » in the administrator form.
+  ///
+  /// In fr, this message translates to:
+  /// **'créer, supprimer, nouveau code'**
+  String get permissionSectorsHint;
+
+  /// Under « Équipes » in the administrator form.
+  ///
+  /// In fr, this message translates to:
+  /// **'demandes, retirer, rejoindre sans code'**
+  String get permissionTeamsHint;
+
+  /// Under « Rues » in the administrator form.
+  ///
+  /// In fr, this message translates to:
+  /// **'couverture, hors CS, déplacer'**
+  String get permissionStreetsHint;
+
+  /// Title of the form of « + Ajouter un administrateur » (AdminEdit mockup); « Modifier » shows the name instead.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvel administrateur'**
+  String get adminFormNewTitle;
+
+  /// Under the title of the administrator form.
+  ///
+  /// In fr, this message translates to:
+  /// **'Il ne gère que les centres cochés.'**
+  String get adminFormSubtitle;
+
+  /// Label of the identifier field of the administrator form, and of the identifier shown by « Modifier ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Identifiant de son appareil'**
+  String get adminFormIdentifier;
+
+  /// Under the identifier field: where the future administrator reads it.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sur son téléphone : Paramètres → Identifiant de l\'appareil.'**
+  String get adminFormIdentifierHelp;
+
+  /// After the help, once the identifier has the right shape; {lastFour} is shown in bold.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vérifiez ensemble les 4 derniers caractères : {lastFour}.'**
+  String adminFormCheckLastFour(String lastFour);
+
+  /// Under the identifier field when the text pasted cannot be an identifier.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce n\'est pas un identifiant : copiez-le depuis Paramètres, sur son téléphone.'**
+  String get adminFormMalformed;
+
+  /// Screen-reader name and tooltip of the copy button of the identifier, in « Modifier ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Copier son identifiant'**
+  String get adminFormCopyIdentifier;
+
+  /// Label of the name field of the administrator form.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom'**
+  String get adminFormName;
+
+  /// Under the name field when it is too long.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom limité à {max} caractères.'**
+  String adminFormNameTooLong(int max);
+
+  /// The checkbox at the right of a CS header in the administrator form: ticks or unticks its four permissions.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout'**
+  String get adminFormAll;
+
+  /// Screen-reader name of « Tout » of one CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout pour {centre}'**
+  String adminFormAllSemantics(String centre);
+
+  /// The link under the CS of the administrator form (with a + icon): lists the CS not in the form yet.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter un centre de secours'**
+  String get adminFormAddCentre;
+
+  /// The main button of « Nouvel administrateur » once a name is typed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter {name}'**
+  String adminFormAdd(String name);
+
+  /// The main button of « Nouvel administrateur » before a name is typed (off).
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get adminFormAddNoName;
+
+  /// The main button of the form of « Modifier ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Enregistrer'**
+  String get adminFormSave;
 }
 
 class _AppLocalizationsDelegate

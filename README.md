@@ -85,8 +85,10 @@ Start screen:
   the network). A secteur an admin opens without being in it shows « Administrateur · pas
   membre », with « Rejoindre » (a member at once) for « Équipes »; « Retirer de Mes secteurs »
   forgets it. The super admin (the global `admins` and `centres`, set only in the Firebase
-  console) creates new CS and manages the admins' documents (no screen yet: the console);
-  holding them gives no power over a secteur.
+  console) creates new CS and, from Paramètres → ADMINISTRATION → « Administrateurs », lists the
+  admins, adds one (the identifier of their phone, a name, the CS and their permissions),
+  changes one (their own CS grants too) and removes one (needs the network); holding them
+  gives no power over a secteur.
   Paramètres shows « Identifiant de l'appareil », with « Administrateur » or « Super
   administrateur » under it on that phone only.
 - Corbeille (from Secteur): the deleted streets and numbers, who deleted them and when, and

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Render the 512 x 512 Play Store icon from the launcher icon's vector drawables (#101).
+"""Render the 512 x 512 Play Store icon from the launcher icon's layers (#101).
 
-The drawables in android/app/src/main/res/drawable/ are the one source of truth: this
-script turns ic_launcher_background.xml + ic_launcher_foreground.xml into one SVG, keeps
+The drawables in android/app/src/main/res/ are the one source of truth: this script turns
+the vector ic_launcher_background.xml and the helmet bitmap (drawable-xxxhdpi/ic_launch_helmet.png,
+the foreground at 240 dp, laid out like it; tool/make_launcher_helmet.py) into one SVG, keeps
 the centre 72 x 72 of the 108 x 108 adaptive canvas (what a launcher shows; Play rounds
 the corners itself), renders it with rsvg-convert and writes a 32-bit PNG with Pillow.
 
@@ -19,6 +20,7 @@ through a throwaway fontconfig file.
 Needs rsvg-convert (librsvg2-bin) and Pillow.
 """
 import argparse
+import base64
 import os
 import subprocess
 import sys
@@ -29,7 +31,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DRAWABLE = os.path.join(ROOT, "android", "app", "src", "main", "res", "drawable")
-LAYERS = ["ic_launcher_background.xml", "ic_launcher_foreground.xml"]
+LAYERS = ["ic_launcher_background.xml"]
+HELMET = os.path.join(DRAWABLE + "-xxxhdpi", "ic_launch_helmet.png")
 DEFAULT_OUT = os.path.join(ROOT, "store", "listing", "ic_launcher_play_store.png")
 FEATURE = os.path.join(ROOT, "store", "listing", "feature-graphic")
 FONTS = os.path.join(ROOT, "assets", "fonts")
@@ -121,6 +124,9 @@ def icon_svg():
         if attr(vector, "viewportWidth") != "108":
             sys.exit(f"render_play_icon: {name} is not on the 108 x 108 adaptive canvas")
         body += conv.children(vector)
+    with open(HELMET, "rb") as f:
+        helmet = base64.b64encode(f.read()).decode()
+    body += f'<image x="0" y="0" width="108" height="108" href="data:image/png;base64,{helmet}"/>'
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" '
             f'width="{SIZE}" height="{SIZE}"><defs>{"".join(conv.defs)}</defs>{body}</svg>')
 

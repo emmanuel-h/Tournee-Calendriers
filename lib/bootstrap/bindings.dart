@@ -29,6 +29,7 @@ import 'package:tournee_calendriers/domain/street/unreadable_street.dart';
 import 'package:tournee_calendriers/infrastructure/ban/ban_address_directory.dart';
 import 'package:tournee_calendriers/infrastructure/firebase_auth/anonymous_auth.dart';
 import 'package:tournee_calendriers/infrastructure/firebase_auth/firebase_identity.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/firestore_admin_directory.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_admin_status.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_campaign_store.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_layout.dart';
@@ -327,6 +328,9 @@ Future<List<Override>> bindAdapters({
     adminStatusProvider.overrideWith(
       (ref) => FirestoreAdminStatus(db, identity),
     ),
+    // The administrators, for the super admin's Administrateurs screen
+    // (PLAN §5.23).
+    adminDirectoryProvider.overrideWith((ref) => FirestoreAdminDirectory(db)),
   ];
 }
 

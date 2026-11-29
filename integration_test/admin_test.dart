@@ -154,6 +154,21 @@ Future<void> _waitFor(
   }
 }
 
+/// Pumps frames until [finder] finds nothing any more. Fails after
+/// [timeout].
+Future<void> _waitGone(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (finder.evaluate().isNotEmpty) {
+    if (DateTime.now().isAfter(end)) fail('Still found: $finder');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await tester.pump();
+  }
+}
+
 /// Taps [key] once it is in sight.
 Future<void> _tap(WidgetTester tester, Key key) async {
   final button = find.byKey(key);
@@ -189,8 +204,9 @@ void main() {
 
   testWidgets(
     'should let an admin of the CS create a secteur, visit and join another '
-    'one; give the super admin no power over secteurs; and say « Vous '
-    'n\'êtes plus administrateur. » once admins/{uid} is removed',
+    'one; give the super admin no power over secteurs, but let them add an '
+    'admin and remove them; and say « Vous n\'êtes plus administrateur. » '
+    'once admins/{uid} is removed',
     (tester) async {
       final storage = await Directory.systemTemp.createTemp('admin_flow');
       addTearDown(() => storage.delete(recursive: true));
@@ -304,6 +320,36 @@ void main() {
         'global': _texts(['admins', 'centres']),
       });
       await _waitFor(tester, find.text('Super administrateur'));
+
+      // The super admin names an admin in the app (#180, PLAN §5.23):
+      // Administrateurs, their own row « Sans nom (vous) » (the console
+      // gave no name), « + Ajouter un administrateur » with Nina's
+      // identifier and name, the CS Villefranche with « Tout »; then
+      // « Retirer » her, through the real rules both times.
+      const nina = 'e2eNinaPhone0000000000000000';
+      await _tap(tester, const Key('settings.admins'));
+      await _waitFor(tester, find.text('Sans nom (vous)'));
+      await _tap(tester, const Key('admins.add'));
+      await tester.enterText(
+        find.byKey(const Key('adminForm.identifier')),
+        nina,
+      );
+      await tester.enterText(find.byKey(const Key('adminForm.name')), 'Nina');
+      await tester.pumpAndSettle();
+      await _tap(tester, const Key('adminForm.addCentre'));
+      await _tap(tester, const ValueKey('adminForm.pick.villefranche'));
+      await _tap(tester, const ValueKey('adminForm.villefranche.all'));
+      await _tap(tester, const Key('adminForm.save'));
+      await _waitFor(tester, find.text('CS Villefranche\u00a0: tout'));
+      expect(find.text('Nina'), findsOneWidget);
+      expect(await _asOwner('GET', 'admins/$nina'), 200);
+      await _tap(tester, const ValueKey('admins.options.$nina'));
+      await _tap(tester, const Key('admins.remove'));
+      await _tap(tester, const ValueKey('admins.remove.ok'));
+      await _waitGone(tester, find.text('Nina'));
+      expect(await _asOwner('GET', 'admins/$nina'), 404);
+      await tester.tap(find.byTooltip('Retour'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Retour'));
       await tester.pumpAndSettle();
       await _tap(tester, const Key('home.sector'));

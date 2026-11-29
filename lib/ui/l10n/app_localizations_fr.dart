@@ -3639,4 +3639,179 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get settingsAdministration => 'Administration';
+
+  @override
+  String get settingsAdmins => 'Administrateurs';
+
+  @override
+  String get adminsSubtitle =>
+      'Ils gèrent les centres de secours qui leur sont confiés.';
+
+  @override
+  String adminsYou(String name) {
+    return '$name (vous)';
+  }
+
+  @override
+  String get adminsNoName => 'Sans nom';
+
+  @override
+  String adminsJoin(String first, String next) {
+    return '$first · $next';
+  }
+
+  @override
+  String adminsComma(String first, String next) {
+    return '$first, $next';
+  }
+
+  @override
+  String adminsCentreAll(String centre) {
+    return '$centre : tout';
+  }
+
+  @override
+  String adminsCentrePermissions(String centre, String permissions) {
+    return '$centre : $permissions';
+  }
+
+  @override
+  String get adminsNoPermission => 'aucune permission';
+
+  @override
+  String get adminsAdd => 'Ajouter un administrateur';
+
+  @override
+  String adminsOptions(String name) {
+    return 'Plus d\'actions pour $name';
+  }
+
+  @override
+  String get adminsChange => 'Modifier';
+
+  @override
+  String get adminsRemove => 'Retirer';
+
+  @override
+  String adminsRemoveTitle(String name) {
+    return 'Retirer $name ?';
+  }
+
+  @override
+  String adminsRemoveBody(String name, String centres) {
+    return '$name ne pourra plus gérer $centres, mais restera membre de ses secteurs.';
+  }
+
+  @override
+  String adminsRemoveBodyNoCentre(String name) {
+    return '$name perdra son accès d\'administration, mais restera membre de ses secteurs.';
+  }
+
+  @override
+  String get adminsRemoveAside =>
+      'Effet immédiat, même sur son téléphone hors ligne dès qu\'il se reconnecte.';
+
+  @override
+  String adminsNi(String first, String last) {
+    return '$first ni $last';
+  }
+
+  @override
+  String get adminsRefused => 'Vous n\'êtes plus super administrateur.';
+
+  @override
+  String get adminsNoNetwork =>
+      'Pas de réseau : rien n\'a changé. Réessayez une fois connecté.';
+
+  @override
+  String get adminsAlreadyAdmin => 'Cet appareil est déjà administrateur.';
+
+  @override
+  String get adminsGone => 'Cet administrateur a été retiré entre-temps.';
+
+  @override
+  String get adminsConsoleOnly =>
+      'Ce compte ne se change que dans la console Firebase.';
+
+  @override
+  String get permissionCampaign => 'Campagne';
+
+  @override
+  String get permissionSectors => 'Secteurs';
+
+  @override
+  String get permissionTeams => 'Équipes';
+
+  @override
+  String get permissionStreets => 'Rues';
+
+  @override
+  String get permissionCampaignHint => 'terminer, démarrer l\'année';
+
+  @override
+  String get permissionSectorsHint => 'créer, supprimer, nouveau code';
+
+  @override
+  String get permissionTeamsHint => 'demandes, retirer, rejoindre sans code';
+
+  @override
+  String get permissionStreetsHint => 'couverture, hors CS, déplacer';
+
+  @override
+  String get adminFormNewTitle => 'Nouvel administrateur';
+
+  @override
+  String get adminFormSubtitle => 'Il ne gère que les centres cochés.';
+
+  @override
+  String get adminFormIdentifier => 'Identifiant de son appareil';
+
+  @override
+  String get adminFormIdentifierHelp =>
+      'Sur son téléphone : Paramètres → Identifiant de l\'appareil.';
+
+  @override
+  String adminFormCheckLastFour(String lastFour) {
+    return 'Vérifiez ensemble les 4 derniers caractères : $lastFour.';
+  }
+
+  @override
+  String get adminFormMalformed =>
+      'Ce n\'est pas un identifiant : copiez-le depuis Paramètres, sur son téléphone.';
+
+  @override
+  String get adminFormCopyIdentifier => 'Copier son identifiant';
+
+  @override
+  String get adminFormName => 'Nom';
+
+  @override
+  String adminFormNameTooLong(int max) {
+    return 'Nom limité à $max caractères.';
+  }
+
+  @override
+  String get adminFormAll => 'Tout';
+
+  @override
+  String adminFormAllSemantics(String centre) {
+    return 'Tout pour $centre';
+  }
+
+  @override
+  String get adminFormAddCentre => 'Ajouter un centre de secours';
+
+  @override
+  String adminFormAdd(String name) {
+    return 'Ajouter $name';
+  }
+
+  @override
+  String get adminFormAddNoName => 'Ajouter';
+
+  @override
+  String get adminFormSave => 'Enregistrer';
 }

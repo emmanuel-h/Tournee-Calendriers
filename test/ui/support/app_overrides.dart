@@ -16,6 +16,7 @@ import '../../domain/round/round_fixtures.dart';
 import '../../domain/sector/my_sectors_fixtures.dart';
 import '../../domain/sector/sector_fixtures.dart' show team;
 import '../../support/fakes/fake_address_directory.dart';
+import '../../support/fakes/fake_admin_directory.dart';
 import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_commune_search.dart';
 import '../../support/fakes/fake_member_account.dart';
@@ -52,7 +53,8 @@ import 'fake_map_view.dart';
 /// default) uses the phone and marks the houses at [now] (two o'clock by
 /// default), or on [clock], which a test may move; [account] is the phone's account (none by default, and no
 /// network to get one); [admins] says whether the phone, and which
-/// members, are admins of the app (none by default); [index] says what
+/// members, are admins of the app (none by default); [adminDirectory]
+/// the administrators the super admin lists (none by default); [index] says what
 /// other secteurs hold of a street (none by default); [unreadable] which
 /// streets cannot be read (none by default); [reminders] are the phone's
 /// notifications (none scheduled, allowed, by default) and
@@ -86,6 +88,7 @@ List<Override> fakePhone({
   FakeClock? clock,
   FakeMemberAccount? account,
   FakeAdminStatus? admins,
+  FakeAdminDirectory? adminDirectory,
   FakeStreetPartIndex? index,
   FakeUnreadableStreets? unreadable,
   FakeReminderScheduler? reminders,
@@ -128,6 +131,9 @@ List<Override> fakePhone({
   memberAccountProvider.overrideWithValue(account ?? FakeMemberAccount()),
   sectorRepositoryProvider.overrideWithValue(sectors ?? FakeSectorRepository()),
   adminStatusProvider.overrideWithValue(admins ?? FakeAdminStatus()),
+  adminDirectoryProvider.overrideWithValue(
+    adminDirectory ?? FakeAdminDirectory(),
+  ),
   streetPartIndexProvider.overrideWithValue(index ?? FakeStreetPartIndex()),
   unreadableStreetsProvider.overrideWithValue(
     unreadable ?? FakeUnreadableStreets(),

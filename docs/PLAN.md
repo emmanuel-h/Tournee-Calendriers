@@ -2893,6 +2893,44 @@ Administrateurs screen is #180, the CS picked from a list in « Nouveau secteur 
 - **Privacy:** one sentence in « Compte » (`PRIVACY.md` and Confidentialité), for the user's
   review: an admin's name and CS are stored and readable by any account of the app.
 
+**Delivered in #180 (T12.2, 2026-11-29)**, the Administrateurs screen, no rules change:
+
+- **Domain:** `Administrator` (`domain/sector/administrator.dart`): an `admins/{uid}` document,
+  its uid, name (none: « Sans nom »), `AdminGrants`, and `holdsGlobal` (the document holds a
+  `global` field, whatever is in it: the rules protect it either way); `mayBeChangedBy(caller)`
+  (their own document, or one without `global`) and `mayBeRemovedBy(caller)` (never their own,
+  never one with `global`). `DeviceIdentifier.parse`: the pasted identifier, trimmed, 20 to 128
+  ASCII letters and digits (Firebase's anonymous uids have 28); only its shape is checked.
+- **Application:** the `AdminDirectory` port (`list`, `add`, `change`, `remove`, failures
+  `AdminsFailure`: `noNetwork`, `refused`, `alreadyAdmin`, `gone`, `consoleOnly`) and the use
+  cases `ListAdmins`, `AddAdmin`, `ChangeAdmin`, `RemoveAdmin` (`manage_admins.dart`), which
+  refuse before asking the server what the rules would refuse (`consoleOnly`).
+- **Firestore** (`FirestoreAdminDirectory`): the list read from the server; each write a
+  transaction (offline it fails at once, nothing is queued), which reads the document first:
+  « Ajouter » refuses an existing one (`alreadyAdmin`, the super admin's own included) and
+  creates `{ name, addedAt, addedBy, updatedAt, centres }` with the server's times;
+  « Enregistrer » writes back the document read with the new `name`, `centres` (replaced
+  whole: a CS left out is gone) and `updatedAt`, so `global`, `addedAt`, `addedBy` stay;
+  « Retirer » deletes it (already gone: done). `firebase/test/admins.test.mjs` « the writes of
+  the Administrateurs screen » runs these exact writes against the rules.
+- **Screens:** Paramètres → ADMINISTRATION → « Administrateurs   n › » for the holder of
+  `admins` only, n the other administrators once listed (nothing offline). Administrateurs:
+  the super admin first « Manu (vous) », then by name, the unnamed last (« Sans nom » over
+  « 7Hq2…Lc1 · aucune permission »); under each name « Super administrateur » for a holder of
+  `admins`, then each CS « CS Villefranche : tout » or « CS Gleizé : Campagne, Rues »; ⋮ →
+  « Modifier » and « Retirer » (« Retirer Léa ? », « Léa ne pourra plus gérer CS Villefranche
+  ni CS Gleizé, mais restera membre de ses secteurs. »), only « Modifier » on one's own row,
+  no ⋮ on another document holding `global`; « + Ajouter un administrateur ». Offline: « Pas
+  de réseau : la liste ne peut pas être affichée. » and « Réessayer »; refused: « Vous n'êtes
+  plus super administrateur. ». The form (« Nouvel administrateur » or the name): the
+  identifier pasted, « Vérifiez ensemble les 4 derniers caractères : Ha4s. » once it has the
+  right shape (« Modifier » shows it with ⧉, fixed), « Nom » (1 to 30, required, also to name
+  a console document that had none), each CS with « Tout » and the four permissions,
+  « + Ajouter un centre de secours » (a sheet of the `rescueCentres` not in the form; the CS
+  added with nothing ticked), « Ajouter Léa » / « Enregistrer » pinned at the bottom, on only
+  with a valid name (and identifier); a CS left with nothing ticked is not written. A failure
+  shows under the form; back to the list, asked again, once saved.
+
 ## 6. Data model
 
 ### 6.1 Domain model (pure Dart: no Flutter, no Firebase, no MapLibre)
