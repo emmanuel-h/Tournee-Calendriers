@@ -1,8 +1,11 @@
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/use_cases/create_sector.dart';
+import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
@@ -14,6 +17,7 @@ import 'package:tournee_calendriers/domain/shared/result.dart';
 
 import '../../domain/sector/my_sectors_fixtures.dart';
 import '../../domain/sector/sector_fixtures.dart';
+import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_ports.dart';
@@ -79,20 +83,44 @@ void main() {
 
   group('CreateSector', () {
     late FakeSectorRepository sectors;
+    late FakeSectorDirectory directory;
     late FakeMemberAccount account;
+    late FakeAdminStatus admins;
     late FakeMySectorsStore store;
     final now = DateTime.utc(2026, 10, 9, 18, 30);
 
     setUp(() {
       sectors = FakeSectorRepository();
+      directory = FakeSectorDirectory()..centres = [csAnse, csVillefranche];
       account = FakeMemberAccount(signedInMember: manuId);
+      admins = FakeAdminStatus(phoneIsAdmin: true);
       store = FakeMySectorsStore();
     });
 
-    /// « Créer » the 49 of the CS Villefranche, campaign 2026, as Manu; the
-    /// code drawn is `234567` (the indexes of `2`…`7` in the alphabet).
-    Future<Sector> create() async =>
-        valueOf(await _create(sectors, account, store, now));
+    /// « Créer » the 49 of [centre] (the CS Villefranche by default),
+    /// campaign 2026, as Manu; the code drawn is `234567` (the indexes of
+    /// `2`…`7` in the alphabet).
+    Future<Result<Sector, CreateSectorFailure>> createIn([
+      RescueCentre? centre,
+    ]) =>
+        CreateSector(
+          sectors,
+          directory,
+          account,
+          admins,
+          store,
+          FakeClock(now),
+          FakeIdGenerator('sector'),
+          ScriptedRandom([23, 24, 25, 26, 27, 28]),
+        )(
+          centre: centre ?? csVillefranche,
+          number: number49,
+          campaign: campaign2026,
+          creatorName: nameOf('Manu'),
+          communes: [villefrancheCommune, gleizeCommune],
+        );
+
+    Future<Sector> create() async => valueOf(await createIn());
 
     test('should store the secteur with Manu as its only member', () async {
       final created = await create();
@@ -167,7 +195,7 @@ void main() {
       () async {
         account = FakeMemberAccount();
 
-        final failure = failureOf(await _create(sectors, account, store, now));
+        final failure = failureOf(await createIn());
 
         expect(failure, CreateSectorFailure.noNetwork);
         expect(sectors.added, isEmpty);
@@ -178,7 +206,7 @@ void main() {
     test('should fail and open nothing when the number is taken', () async {
       sectors.addFailure = AddSectorFailure.alreadyExists;
 
-      final failure = failureOf(await _create(sectors, account, store, now));
+      final failure = failureOf(await createIn());
 
       expect(failure, CreateSectorFailure.alreadyExists);
       expect(store.saves, isEmpty);
@@ -189,7 +217,7 @@ void main() {
       () async {
         sectors.addFailure = AddSectorFailure.noNetwork;
 
-        final failure = failureOf(await _create(sectors, account, store, now));
+        final failure = failureOf(await createIn());
 
         expect(failure, CreateSectorFailure.noNetwork);
         expect(store.saves, isEmpty);
@@ -200,31 +228,217 @@ void main() {
         'no longer an admin', () async {
       sectors.addFailure = AddSectorFailure.notAdmin;
 
-      final failure = failureOf(await _create(sectors, account, store, now));
+      final failure = failureOf(await createIn());
 
       expect(failure, CreateSectorFailure.notAdmin);
       expect(store.saves, isEmpty);
     });
+
+    group('the permissions (PLAN §5.23)', () {
+      final csGleize = valueOf(RescueCentre.create('CS Gleizé'));
+
+      test('should refuse a CS without « Secteurs » in it before asking the '
+          'server', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(
+            centres: {
+              csVillefranche.key: {
+                Permission.campaign,
+                Permission.teams,
+                Permission.streets,
+              },
+              csAnse.key: {Permission.sectors},
+            },
+          ),
+        );
+
+        expect(failureOf(await createIn()), CreateSectorFailure.notAdmin);
+        expect(sectors.added, isEmpty);
+        expect(store.saves, isEmpty);
+        expect(directory.centresAsked, 0);
+      });
+
+      test('should refuse an existing CS to the holder of « centres » alone, '
+          'once the server says the CS exists', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(
+            global: {GlobalPermission.admins, GlobalPermission.centres},
+          ),
+        );
+
+        expect(failureOf(await createIn()), CreateSectorFailure.notAdmin);
+        expect(directory.centresAsked, 1);
+        expect(sectors.added, isEmpty);
+      });
+
+      test('should refuse an existing CS written another way to the holder '
+          'of « centres » alone', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(global: {GlobalPermission.centres}),
+        );
+
+        final failure = failureOf(
+          await createIn(valueOf(RescueCentre.create('CIS Villefranche'))),
+        );
+
+        expect(failure, CreateSectorFailure.notAdmin);
+        expect(sectors.added, isEmpty);
+      });
+
+      test('should create a new CS with its first secteur for the holder of '
+          '« centres »', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(global: {GlobalPermission.centres}),
+        );
+
+        final created = valueOf(await createIn(csGleize));
+
+        expect(sectors.added, [created]);
+        expect(created.centre, csGleize);
+        expect(directory.centresAsked, 1);
+      });
+
+      test('should refuse a new CS without « centres », even with « Secteurs » '
+          'granted for it', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(
+            centres: {
+              csGleize.key: {Permission.sectors},
+            },
+          ),
+        );
+
+        expect(
+          failureOf(await createIn(csGleize)),
+          CreateSectorFailure.notAdmin,
+        );
+        expect(sectors.added, isEmpty);
+      });
+
+      test('should not ask whether the CS exists when both permissions are '
+          'held', () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(
+            centres: {
+              csVillefranche.key: {Permission.sectors},
+            },
+            global: {GlobalPermission.centres},
+          ),
+        );
+
+        expect(valueOf(await createIn()).centre, csVillefranche);
+        expect(directory.centresAsked, 0);
+      });
+
+      test(
+        'should fail offline when it must ask whether the CS exists',
+        () async {
+          admins = FakeAdminStatus(
+            phoneGrants: AdminGrants(global: {GlobalPermission.centres}),
+          );
+          directory.offline = true;
+
+          expect(
+            failureOf(await createIn(csGleize)),
+            CreateSectorFailure.noNetwork,
+          );
+          expect(sectors.added, isEmpty);
+        },
+      );
+
+      test('should refuse when the grants cannot be read', () async {
+        admins = FakeAdminStatus(phoneIsAdmin: true)..unreadable = true;
+
+        expect(failureOf(await createIn()), CreateSectorFailure.notAdmin);
+        expect(sectors.added, isEmpty);
+      });
+    });
+  });
+
+  group('ReadCentreYear', () {
+    late FakeSectorDirectory directory;
+    late FakeMemberAccount account;
+    final csGleize = valueOf(RescueCentre.create('CS Gleizé'));
+    final campaign2027 = valueOf(CampaignYear.create(2027));
+
+    SectorOverview overview(
+      String id,
+      RescueCentre centre,
+      CampaignYear campaign,
+    ) => SectorOverview(
+      id: SectorId(id),
+      number: number49,
+      centre: centre,
+      campaign: campaign,
+      activeMembers: 2,
+      pendingRequests: 0,
+      callerIsActive: false,
+    );
+
+    setUp(() {
+      directory = FakeSectorDirectory();
+      account = FakeMemberAccount(signedInMember: manuId);
+    });
+
+    Future<Result<CampaignYear?, DirectoryFailure>> read() =>
+        ReadCentreYear(directory, account)(csVillefranche);
+
+    test('should give the year all the secteurs of the CS work on', () async {
+      directory.overviews = [
+        overview('s1', csVillefranche, campaign2027),
+        overview(
+          's2',
+          valueOf(RescueCentre.create('CIS Villefranche')),
+          campaign2027,
+        ),
+        overview('s3', csGleize, campaign2026),
+      ];
+
+      expect(valueOf(await read()), campaign2027);
+      expect(directory.allAsked, [manuId]);
+      expect(directory.allCentresAsked, [
+        {csVillefranche.key},
+      ]);
+    });
+
+    test('should give no year to a CS without secteur', () async {
+      directory.overviews = [overview('s3', csGleize, campaign2026)];
+
+      expect(valueOf(await read()), isNull);
+    });
+
+    test('should give no year when its secteurs disagree', () async {
+      directory.overviews = [
+        overview('s1', csVillefranche, campaign2026),
+        overview('s2', csVillefranche, campaign2027),
+      ];
+
+      expect(valueOf(await read()), isNull);
+    });
+
+    test('should sign in first when the phone has no account yet', () async {
+      account = FakeMemberAccount(nextMember: leaId);
+      directory.overviews = [overview('s1', csVillefranche, campaign2026)];
+
+      expect(valueOf(await read()), campaign2026);
+      expect(account.signInCalls, 1);
+      expect(directory.allAsked, [leaId]);
+    });
+
+    test('should fail offline, for the sign-in or the list', () async {
+      account = FakeMemberAccount();
+      expect(failureOf(await read()), DirectoryFailure.noNetwork);
+      expect(directory.allAsked, isEmpty);
+
+      account = FakeMemberAccount(signedInMember: manuId);
+      directory.offline = true;
+      expect(failureOf(await read()), DirectoryFailure.noNetwork);
+    });
+
+    test('should fail when the server refuses the list', () async {
+      directory.notAdmin = true;
+
+      expect(failureOf(await read()), DirectoryFailure.notAdmin);
+    });
   });
 }
-
-Future<Result<Sector, CreateSectorFailure>> _create(
-  FakeSectorRepository sectors,
-  FakeMemberAccount account,
-  FakeMySectorsStore store,
-  DateTime now,
-) =>
-    CreateSector(
-      sectors,
-      account,
-      store,
-      FakeClock(now),
-      FakeIdGenerator('sector'),
-      ScriptedRandom([23, 24, 25, 26, 27, 28]),
-    )(
-      centre: csVillefranche,
-      number: number49,
-      campaign: campaign2026,
-      creatorName: nameOf('Manu'),
-      communes: [villefrancheCommune, gleizeCommune],
-    );

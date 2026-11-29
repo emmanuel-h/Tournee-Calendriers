@@ -9,6 +9,7 @@ import 'package:tournee_calendriers/domain/shared/insee_code.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/presentation/account/account_notifier.dart';
 import 'package:tournee_calendriers/presentation/account/account_state.dart';
+import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
 import 'package:tournee_calendriers/presentation/dependencies.dart';
 import 'package:tournee_calendriers/presentation/import_streets/import_state.dart';
 import 'package:tournee_calendriers/presentation/new_sector/new_sector_state.dart';
@@ -26,10 +27,12 @@ final newSectorProvider =
       NewSectorNotifier.new,
     );
 
-/// « Nouveau secteur » (PLAN §5.2): the centre de secours picked from the
-/// known ones or added, the communes it covers, the number checked as it
-/// is typed, the year, then « Créer », which shows the code and the QR
-/// code once done.
+/// « Nouveau secteur » (PLAN §5.2, §5.23): the centre de secours picked
+/// from those where the admin holds « Secteurs » (the only one picked at
+/// once), or a new one typed by the holder of « centres »; the communes
+/// it covers, the number checked as it is typed, the year (the CS's once
+/// it has one, PLAN §5.22), then « Créer », which shows the code and the
+/// QR code once done.
 ///
 /// Everything asked of the server waits for the phone's account
 /// (`accountProvider`): after an offline first start, « Réessayer » there
@@ -41,11 +44,21 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
   /// late answer about an older number.
   var _checks = 0;
 
+  /// Raised by each centre picked: the year of an older pick answering
+  /// late is ignored.
+  var _yearReads = 0;
+
   @override
   NewSectorState build() {
     // `listen`, not `watch`: the account signing in must not start the
     // form again, only let it ask the server.
     ref.listen(accountProvider, (_, account) => _follow(account));
+    // `listen` too: grants known later (the phone's copy, then the
+    // server) list the admin's CS without starting the form again.
+    ref.listen(adminProvider, (_, grants) {
+      state = state.copyWith(grants: grants);
+      _pickTheOnlyChoice();
+    });
     final signedIn = ref.read(accountProvider) is AccountSignedIn;
     if (signedIn) {
       // After `build` has returned: the state does not exist before.
@@ -56,6 +69,7 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
       initialYear: '${ref.read(clockProvider).now().toLocal().year}',
       signedIn: signedIn,
       hasName: ref.read(readPhoneSettingsProvider)().name != null,
+      grants: ref.read(adminProvider),
     );
   }
 
@@ -84,18 +98,58 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
         Err() => const CentresUnavailable(),
       },
     );
+    _pickTheOnlyChoice();
   }
 
-  /// « Centre de secours » changed to [text]: nothing is picked any more.
-  void typeCentre(String text) {
-    state = state.copyWith(centreQuery: text, centre: () => null);
-    unawaited(_check());
+  /// « Réessayer » once the centres could not be listed.
+  Future<void> retryCentres() => _listCentres();
+
+  /// With a single CS to choose from, it is picked at once (PLAN §5.2):
+  /// the sheet would offer nothing else to an admin of one CS.
+  void _pickTheOnlyChoice() {
+    final choices = state.choices;
+    if (state.centre != null || state.isCreated || choices.length != 1) {
+      return;
+    }
+    chooseCentre(choices.single);
   }
 
-  /// A known centre, or the one « Ajouter « … » » offers, is picked.
+  /// A centre of the sheet is picked: a known CS, where the admin holds
+  /// « Secteurs ».
   void chooseCentre(RescueCentre centre) {
-    state = state.copyWith(centreQuery: centre.name, centre: () => centre);
+    state = state.copyWith(centre: centre, centreIsNew: false);
     unawaited(_check());
+    unawaited(_readYear(centre));
+  }
+
+  /// A new CS typed under « + Nouveau centre de secours » is picked:
+  /// created with the secteur, its year typed. Only for the holder of
+  /// « centres », and only for a station the app does not know.
+  void chooseNewCentre(RescueCentre centre) {
+    if (!state.mayAddCentre) return;
+    if (state.checkNewCentre(centre.name) is! NewCentreFree) return;
+    _yearReads++;
+    state = state.copyWith(
+      centre: centre,
+      centreIsNew: true,
+      centreYear: const CentreYearOpen(),
+    );
+    unawaited(_check());
+  }
+
+  /// The year of [centre], which « Créer » waits for. Not told (no secteur
+  /// there, secteurs on different years, no answer): the creator types it.
+  Future<void> _readYear(RescueCentre centre) async {
+    final read = ++_yearReads;
+    state = state.copyWith(centreYear: const CentreYearLoading());
+    final year = await ref.read(readCentreYearProvider)(centre);
+    if (!ref.mounted || read != _yearReads) return;
+    state = state.copyWith(
+      centreYear: switch (year) {
+        Ok(value: final year?) => CentreYearOfCentre(year),
+        Ok() || Err() => const CentreYearOpen(),
+      },
+    );
   }
 
   /// A commune picked under « Ajouter une commune… »: a chip after the
@@ -164,7 +218,11 @@ final class NewSectorNotifier extends Notifier<NewSectorState> {
     if (!state.canCreate || name == null) return;
     // An answer to a check started before must not overwrite this one's.
     _checks++;
-    final (centre, number, year) = (state.centre!, state.number!, state.year!);
+    final (centre, number, year) = (
+      state.centre!,
+      state.number!,
+      state.campaign!,
+    );
     state = state.copyWith(run: const CreateInProgress());
     final created = await ref.read(createSectorProvider)(
       centre: centre,

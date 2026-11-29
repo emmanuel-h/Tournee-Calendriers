@@ -3,7 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/application/ports/commune_search.dart';
+import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
+import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/sector/sector_repository.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
@@ -15,6 +21,7 @@ import 'package:tournee_calendriers/ui/screens/onboarding/create_sector_screen.d
 import 'package:tournee_calendriers/ui/screens/onboarding/join_sector_screen.dart';
 
 import '../../domain/sector/sector_fixtures.dart';
+import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_commune_search.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
@@ -32,7 +39,9 @@ void main() {
   final csVillefrancheSurSaone = valueOf(
     RescueCentre.create('CS Villefranche-sur-Saône'),
   );
+  final csGleize = valueOf(RescueCentre.create('CS Gleizé'));
   late FakeSectorDirectory directory;
+  late FakeAdminStatus admins;
   late FakeSectorRepository sectors;
   late FakeMySectorsStore store;
 
@@ -45,6 +54,7 @@ void main() {
       ProviderScope(
         overrides: fakePhone(
           sectorDirectory: directory,
+          admins: admins,
           sectors: sectors,
           mySectors: store,
           settings: FakePhoneSettings(memberName: nameOf('Léa')),
@@ -90,13 +100,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Types « villef » and picks the CS Villefranche, picks
+  /// Opens the sheet of « Centre de secours » and taps [key] in it.
+  Future<void> pickInSheet(WidgetTester tester, Key key) async {
+    await tester.tap(find.byKey(const Key('create.centre')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(key));
+    await tester.pumpAndSettle();
+  }
+
+  /// Picks the CS Villefranche in the sheet, picks
   /// Villefranche-sur-Saône, then types 49.
   Future<void> fillIn(WidgetTester tester) async {
-    await tester.enterText(find.byKey(const Key('create.centre')), 'villef');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('create.centre.villefranche')));
-    await tester.pumpAndSettle();
+    await pickInSheet(tester, const ValueKey('create.centre.villefranche'));
     await pickCommune(tester, 'Villef', '69264');
     await tester.enterText(find.byKey(const Key('create.number')), '49');
     await tester.pumpAndSettle();
@@ -106,16 +121,23 @@ void main() {
 
   setUp(() {
     directory = FakeSectorDirectory()
-      ..centres = [csVillefranche, csVillefrancheSurSaone];
+      ..centres = [csGleize, csVillefranche, csVillefrancheSurSaone];
+    // « Secteurs » in two CS of the three: nothing is picked at once.
+    admins = FakeAdminStatus(
+      phoneGrants: AdminGrants(
+        centres: {
+          csVillefranche.key: {Permission.sectors},
+          csVillefrancheSurSaone.key: {Permission.sectors},
+          csGleize.key: {Permission.teams},
+        },
+      ),
+    );
   });
 
   testWidgets('should keep « Créer » off until a commune is picked, then '
       'create the secteur on the communes picked', (tester) async {
     await open(tester);
-    await tester.enterText(find.byKey(const Key('create.centre')), 'villef');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('create.centre.villefranche')));
-    await tester.pumpAndSettle();
+    await pickInSheet(tester, const ValueKey('create.centre.villefranche'));
     await tester.enterText(find.byKey(const Key('create.number')), '49');
     await tester.pumpAndSettle();
     expect(isEnabled(tester, createButton), isFalse);
@@ -149,24 +171,181 @@ void main() {
     expect(sectors.added.single.communes, [gleizeCommune]);
   });
 
-  testWidgets(
-    'should list the known centres the text names and offer to add it',
-    (tester) async {
-      await open(tester);
+  testWidgets('should list only the centres with « Secteurs » in the sheet, '
+      '✓ on the one picked, and no new centre for an admin', (tester) async {
+    await open(tester);
+    expect(find.text('Choisir un centre de secours'), findsOneWidget);
+    expect(isEnabled(tester, createButton), isFalse);
 
-      await tester.enterText(find.byKey(const Key('create.centre')), 'villef');
-      await tester.pumpAndSettle();
+    await pickInSheet(tester, const ValueKey('create.centre.villefranche'));
+    expect(find.text('CS Villefranche'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('create.centre')));
+    await tester.pumpAndSettle();
 
-      expect(find.text('CS Villefranche'), findsOneWidget);
-      expect(find.text('CS Villefranche-sur-Saône'), findsOneWidget);
-      expect(find.text('Ajouter «\u00a0villef\u00a0»'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Ajouter «\u00a0villef\u00a0»'),
-        findsOneWidget,
-      );
-      expect(isEnabled(tester, createButton), isFalse);
-    },
-  );
+    expect(
+      find.byKey(const ValueKey('create.centre.villefranche')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('create.centre.villefranche-sur-saone')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('create.centre.gleize')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('create.centre.villefranche')),
+        matching: find.byKey(const Key('create.centre.picked')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Les centres où vous avez la permission « Secteurs ».'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('create.centre.new')), findsNothing);
+    expect(find.text('SUPER ADMINISTRATEUR SEULEMENT'), findsNothing);
+    // Nothing tells an admin a super admin exists (PLAN §5.23).
+    expect(find.textContaining('super administrateur'), findsNothing);
+
+    await tester.tap(
+      find.byKey(const ValueKey('create.centre.villefranche-sur-saone')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('CS Villefranche-sur-Saône'), findsOneWidget);
+  });
+
+  testWidgets('should pick the only centre at once and show its year, not '
+      'to be changed', (tester) async {
+    admins = FakeAdminStatus(phoneIsAdmin: true);
+    directory.overviews = [
+      SectorOverview(
+        id: SectorId('s12'),
+        number: valueOf(SectorNumber.create(12)),
+        centre: csVillefranche,
+        campaign: valueOf(CampaignYear.create(2027)),
+        activeMembers: 3,
+        pendingRequests: 0,
+        callerIsActive: false,
+      ),
+    ];
+    await open(tester);
+
+    expect(find.text('CS Villefranche'), findsOneWidget);
+    expect(find.text('2027 (celle du CS)'), findsOneWidget);
+    expect(find.byKey(const Key('create.year')), findsNothing);
+
+    await pickCommune(tester, 'Villef', '69264');
+    await tester.enterText(find.byKey(const Key('create.number')), '49');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, createButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      sectors.added.single.currentCampaign,
+      valueOf(CampaignYear.create(2027)),
+    );
+  });
+
+  testWidgets('should let the holder of « centres » type a new centre, say a '
+      'known one exists, and create the secteur in the new one', (
+    tester,
+  ) async {
+    admins = FakeAdminStatus(
+      phoneGrants: AdminGrants(
+        centres: {
+          csVillefranche.key: {Permission.sectors},
+          csVillefrancheSurSaone.key: {Permission.sectors},
+        },
+        global: {GlobalPermission.admins, GlobalPermission.centres},
+      ),
+    );
+    await open(tester);
+    await tester.tap(find.byKey(const Key('create.centre')));
+    await tester.pumpAndSettle();
+    expect(find.text('SUPER ADMINISTRATEUR SEULEMENT'), findsOneWidget);
+    expect(
+      find.textContaining('Un nouveau centre\u00a0: le super administrateur.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('create.centre.new')));
+    await tester.pumpAndSettle();
+    final add = find.byKey(const Key('create.newCentre.add'));
+    bool addEnabled() => tester.widget<TextButton>(add).enabled;
+    expect(addEnabled(), isFalse);
+
+    await tester.enterText(
+      find.byKey(const Key('create.newCentre.name')),
+      'CIS Gleizé',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('CS Gleizé existe déjà.'), findsOneWidget);
+    expect(addEnabled(), isFalse);
+
+    await tester.enterText(
+      find.byKey(const Key('create.newCentre.name')),
+      'A' * (RescueCentre.maxLength + 1),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nom limité à 80 caractères.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('create.newCentre.name')),
+      ' CS  Anse ',
+    );
+    await tester.pumpAndSettle();
+    expect(addEnabled(), isTrue);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+
+    expect(find.text('CS Anse'), findsOneWidget);
+    // A new CS has no year yet: typed.
+    expect(find.byKey(const Key('create.year')), findsOneWidget);
+    await pickCommune(tester, 'Villef', '69264');
+    await tester.enterText(find.byKey(const Key('create.number')), '49');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, createButton);
+    await tester.pumpAndSettle();
+
+    expect(
+      sectors.added.single.centre,
+      valueOf(RescueCentre.create('CS Anse')),
+    );
+  });
+
+  testWidgets('should pick nothing when the new centre is cancelled', (
+    tester,
+  ) async {
+    admins = FakeAdminStatus(
+      phoneGrants: AdminGrants(global: {GlobalPermission.centres}),
+    );
+    await open(tester);
+    await pickInSheet(tester, const Key('create.centre.new'));
+
+    await tester.tap(find.byKey(const Key('create.newCentre.cancel')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choisir un centre de secours'), findsOneWidget);
+  });
+
+  testWidgets('should say the centres cannot be listed offline and list them '
+      'on « Réessayer »', (tester) async {
+    directory.offline = true;
+    await open(tester);
+
+    expect(
+      find.text('Pas de réseau : la liste ne peut pas être affichée.'),
+      findsOneWidget,
+    );
+    directory.offline = false;
+    await tester.tap(find.byKey(const Key('create.centresRetry')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('create.centresOffline')), findsNothing);
+    await pickInSheet(tester, const ValueKey('create.centre.villefranche'));
+    expect(find.text('CS Villefranche'), findsOneWidget);
+  });
 
   testWidgets(
     'should say the secteur exists, refuse « Créer » and offer to join '

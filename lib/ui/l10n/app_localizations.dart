@@ -2680,23 +2680,65 @@ abstract class AppLocalizations {
   /// **'Centre de secours'**
   String get createCentreLabel;
 
-  /// Screen-reader name of the list of known centres under the field.
+  /// The centre de secours field of « Nouveau secteur » while none is picked; a tap opens the sheet of centres.
   ///
   /// In fr, this message translates to:
-  /// **'Centres de secours connus'**
-  String get createCentreListSemantics;
+  /// **'Choisir un centre de secours'**
+  String get createCentreChoose;
 
-  /// Last row of the list of centres: adds the station typed.
+  /// Under the centres of the « Centre de secours » sheet of « Nouveau secteur » (CreateCentre mockup).
   ///
   /// In fr, this message translates to:
-  /// **'Ajouter « {name} »'**
-  String createCentreAdd(String name);
+  /// **'Les centres où vous avez la permission « Secteurs ».'**
+  String get createCentreSheetHelp;
+
+  /// Help of the CS sheet for the holder of the global « centres » only: nobody else learns the role exists (PLAN §5.23).
+  ///
+  /// In fr, this message translates to:
+  /// **'Les centres où vous avez la permission « Secteurs ». Un nouveau centre : le super administrateur.'**
+  String get createCentreSheetHelpSuper;
+
+  /// Header over « Nouveau centre de secours » in the sheet, shown only to the one who may create a centre.
+  ///
+  /// In fr, this message translates to:
+  /// **'Super administrateur seulement'**
+  String get createCentreSuperOnly;
+
+  /// Last row of the sheet (after a +) and title of the window where its name is typed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouveau centre de secours'**
+  String get createCentreNew;
+
+  /// Label of the name field of « Nouveau centre de secours ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Nom du centre'**
+  String get createCentreNewName;
+
+  /// Under the name of « Nouveau centre de secours » when the app already knows that station.
+  ///
+  /// In fr, this message translates to:
+  /// **'{name} existe déjà.'**
+  String createCentreKnown(String name);
+
+  /// Button of « Nouveau centre de secours »: picks the centre typed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter'**
+  String get createCentreNewAdd;
 
   /// Under the centre de secours field when the name is too long.
   ///
   /// In fr, this message translates to:
   /// **'Nom limité à {max} caractères.'**
   String createCentreTooLong(int max);
+
+  /// « Année » of « Nouveau secteur » once the centre picked has secteurs: the year they work on, not to be changed.
+  ///
+  /// In fr, this message translates to:
+  /// **'{year} (celle du CS)'**
+  String createYearOfCentre(String year);
 
   /// Label of the number field of « Nouveau secteur ».
   ///

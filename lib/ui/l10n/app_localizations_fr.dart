@@ -1839,16 +1839,41 @@ class AppLocalizationsFr extends AppLocalizations {
   String get createCentreLabel => 'Centre de secours';
 
   @override
-  String get createCentreListSemantics => 'Centres de secours connus';
+  String get createCentreChoose => 'Choisir un centre de secours';
 
   @override
-  String createCentreAdd(String name) {
-    return 'Ajouter « $name »';
+  String get createCentreSheetHelp =>
+      'Les centres où vous avez la permission « Secteurs ».';
+
+  @override
+  String get createCentreSheetHelpSuper =>
+      'Les centres où vous avez la permission « Secteurs ». Un nouveau centre : le super administrateur.';
+
+  @override
+  String get createCentreSuperOnly => 'Super administrateur seulement';
+
+  @override
+  String get createCentreNew => 'Nouveau centre de secours';
+
+  @override
+  String get createCentreNewName => 'Nom du centre';
+
+  @override
+  String createCentreKnown(String name) {
+    return '$name existe déjà.';
   }
+
+  @override
+  String get createCentreNewAdd => 'Ajouter';
 
   @override
   String createCentreTooLong(int max) {
     return 'Nom limité à $max caractères.';
+  }
+
+  @override
+  String createYearOfCentre(String year) {
+    return '$year (celle du CS)';
   }
 
   @override

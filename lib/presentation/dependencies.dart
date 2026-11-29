@@ -613,13 +613,21 @@ final chooseStartPointProvider = Provider(
 final listRescueCentresProvider = Provider(
   (ref) => ListRescueCentres(ref.watch(sectorDirectoryProvider)),
 );
+final readCentreYearProvider = Provider(
+  (ref) => ReadCentreYear(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
+);
 final checkSectorTakenProvider = Provider(
   (ref) => CheckSectorTaken(ref.watch(sectorDirectoryProvider)),
 );
 final createSectorProvider = Provider(
   (ref) => CreateSector(
     ref.watch(sectorRepositoryProvider),
+    ref.watch(sectorDirectoryProvider),
     ref.watch(memberAccountProvider),
+    ref.watch(adminStatusProvider),
     ref.watch(mySectorsStoreProvider),
     ref.watch(clockProvider),
     ref.watch(idGeneratorProvider),

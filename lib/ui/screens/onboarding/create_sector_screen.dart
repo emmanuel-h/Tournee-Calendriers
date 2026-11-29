@@ -12,6 +12,8 @@ import 'package:tournee_calendriers/ui/components/alert_box.dart';
 import 'package:tournee_calendriers/ui/components/app_buttons.dart';
 import 'package:tournee_calendriers/ui/components/join_code_text.dart';
 import 'package:tournee_calendriers/ui/components/join_qr_code.dart';
+import 'package:tournee_calendriers/ui/components/section_header.dart';
+import 'package:tournee_calendriers/ui/components/sheet_scaffold.dart';
 import 'package:tournee_calendriers/ui/l10n/app_localizations.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/screens/communes/commune_picker_field.dart';
@@ -22,9 +24,11 @@ import 'package:tournee_calendriers/ui/theme/app_colors.dart';
 import 'package:tournee_calendriers/ui/theme/app_sizes.dart';
 import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 
-/// « Nouveau secteur » (PLAN §5.2, Create and CreateTaken mockups): the
-/// centre de secours picked from the known ones (or added), the number,
-/// checked as it is typed, and the year; « Créer », then the code and its
+/// « Nouveau secteur » (PLAN §5.2, §5.23; Create, CreateTaken and
+/// CreateCentre mockups): the centre de secours picked from a sheet of
+/// those where the admin holds « Secteurs » (or a new one, typed by the
+/// super admin), the communes, the number, checked as it is typed, and the
+/// year (the CS's once it has secteurs); « Créer », then the code and its
 /// QR code to show the team on the same screen, and « Continuer » to the
 /// start screen, where the new secteur is open.
 final class CreateSectorScreen extends ConsumerStatefulWidget {
@@ -36,42 +40,47 @@ final class CreateSectorScreen extends ConsumerStatefulWidget {
 
 /// A `State`: the screen keeps its fields' controllers and focus.
 final class _CreateSectorScreenState extends ConsumerState<CreateSectorScreen> {
-  final _centre = TextEditingController();
   final _number = TextEditingController();
   late final _year = TextEditingController(
     text: ref.read(newSectorProvider).initialYear,
   );
-
-  /// The list of centres shows while the centre field has the focus.
-  final _centreFocus = FocusNode();
   final _numberFocus = FocusNode();
 
   @override
-  void initState() {
-    super.initState();
-    _centreFocus.addListener(() => setState(() {}));
-  }
-
-  @override
   void dispose() {
-    _centre.dispose();
     _number.dispose();
     _year.dispose();
-    _centreFocus.dispose();
     _numberFocus.dispose();
     super.dispose();
   }
 
-  void _choose(RescueCentre centre) {
-    _centre.text = centre.name;
-    ref.read(newSectorProvider.notifier).chooseCentre(centre);
+  /// The sheet of « Centre de secours » (CreateCentre mockup), then the
+  /// window of a new centre when « + Nouveau centre de secours » is
+  /// tapped. The number comes next.
+  Future<void> _pickCentre() async {
+    final notifier = ref.read(newSectorProvider.notifier);
+    final pick = await showAppBottomSheet<_CentrePick>(
+      context: context,
+      builder: (context) => const _CentreSheet(),
+    );
+    if (!mounted || pick == null) return;
+    switch (pick) {
+      case _KnownCentrePick(:final centre):
+        notifier.chooseCentre(centre);
+      case _NewCentrePick():
+        final centre = await showDialog<RescueCentre>(
+          context: context,
+          builder: (context) => const _NewCentreDialog(),
+        );
+        if (!mounted || centre == null) return;
+        notifier.chooseNewCentre(centre);
+    }
     _numberFocus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
     final state = ref.watch(newSectorProvider);
     final notifier = ref.read(newSectorProvider.notifier);
     final created = switch (state.run) {
@@ -79,9 +88,6 @@ final class _CreateSectorScreenState extends ConsumerState<CreateSectorScreen> {
       _ => null,
     };
     final taken = state.duplicate == DuplicateCheck.taken && created == null;
-    final showCentres =
-        _centreFocus.hasFocus &&
-        (state.suggestions.isNotEmpty || state.newCentre != null);
     // Once created, going back opens the start screen on the new secteur:
     // the screen it came from (« Bienvenue ») has nothing more to offer.
     return PopScope(
@@ -102,32 +108,22 @@ final class _CreateSectorScreenState extends ConsumerState<CreateSectorScreen> {
                     const SizedBox(height: 12),
                     FieldLabel(l10n.createCentreLabel),
                     const SizedBox(height: 6),
-                    TextField(
-                      key: const Key('create.centre'),
-                      controller: _centre,
-                      focusNode: _centreFocus,
-                      enabled: created == null,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      style: AppTextStyles.bodyLarge.copyWith(
-                        color: colors.ink,
-                      ),
-                      decoration: InputDecoration(
-                        suffixIcon: Icon(
-                          Icons.keyboard_arrow_down,
-                          color: colors.muted,
-                        ),
-                      ),
-                      onChanged: notifier.typeCentre,
+                    _CentreField(
+                      name: state.centre?.name,
+                      onTap: created == null && state.known is CentresLoaded
+                          ? () => unawaited(_pickCentre())
+                          : null,
                     ),
-                    if (showCentres) ...[
+                    if (state.known is CentresUnavailable) ...[
                       const SizedBox(height: 6),
-                      _CentreList(state: state, onChoose: _choose),
-                    ],
-                    if (state.centreTooLong) ...[
-                      const SizedBox(height: 6),
-                      FieldProblem(
-                        l10n.createCentreTooLong(RescueCentre.maxLength),
+                      ScreenMessage(
+                        l10n.allSectorsOffline,
+                        key: const Key('create.centresOffline'),
+                        action: PillButton(
+                          key: const Key('create.centresRetry'),
+                          label: l10n.retry,
+                          onPressed: () => unawaited(notifier.retryCentres()),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -152,19 +148,27 @@ final class _CreateSectorScreenState extends ConsumerState<CreateSectorScreen> {
                           ),
                         ),
                         Expanded(
-                          child: _NumberField(
-                            fieldKey: const Key('create.year'),
-                            label: l10n.createYearLabel,
-                            controller: _year,
-                            enabled: created == null,
-                            problem: state.yearInvalid
-                                ? l10n.createYearInvalid(
-                                    CampaignYear.first,
-                                    CampaignYear.last,
-                                  )
-                                : null,
-                            onChanged: notifier.typeYear,
-                          ),
+                          child: switch (state.centreYear) {
+                            CentreYearOfCentre(:final year) => _YearOfCentre(
+                              year: year,
+                            ),
+                            CentreYearOpen() ||
+                            CentreYearLoading() => _NumberField(
+                              fieldKey: const Key('create.year'),
+                              label: l10n.createYearLabel,
+                              controller: _year,
+                              enabled:
+                                  created == null &&
+                                  state.centreYear is CentreYearOpen,
+                              problem: state.yearInvalid
+                                  ? l10n.createYearInvalid(
+                                      CampaignYear.first,
+                                      CampaignYear.last,
+                                    )
+                                  : null,
+                              onChanged: notifier.typeYear,
+                            ),
+                          },
                         ),
                       ],
                     ),
@@ -282,73 +286,140 @@ final class _Communes extends ConsumerWidget {
   }
 }
 
-/// The known centres the text names, and « + Ajouter « … » » at the
-/// bottom for a station the app does not know yet.
-final class _CentreList extends StatelessWidget {
-  const _CentreList({required this.state, required this.onChoose});
+/// « Centre de secours »: drawn as a field, the name picked (or « Choisir
+/// un centre de secours ») and ▾; a tap opens the sheet of centres. No
+/// free text (PLAN §5.23). Off ([onTap] null) until the centres are known,
+/// and once the secteur is created.
+final class _CentreField extends StatelessWidget {
+  const _CentreField({required this.name, required this.onTap});
 
-  final NewSectorState state;
-  final ValueChanged<RescueCentre> onChoose;
+  final String? name;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
-    final newCentre = state.newCentre;
-    final rows = [
-      for (final centre in state.suggestions)
-        _CentreRow(
-          key: ValueKey('create.centre.${centre.key.value}'),
-          label: centre.name,
-          onTap: () => onChoose(centre),
-        ),
-      if (newCentre != null)
-        _CentreRow(
-          key: const Key('create.centre.add'),
-          label: l10n.createCentreAdd(newCentre.name),
-          icon: Icons.add,
-          color: colors.accent,
-          onTap: () => onChoose(newCentre),
-        ),
-    ];
+    final name = this.name;
     return Semantics(
-      container: true,
-      label: l10n.createCentreListSemantics,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border.all(color: colors.divider),
-          borderRadius: BorderRadius.circular(AppSizes.fieldRadius),
-        ),
-        child: Column(
-          children: [
-            for (final (index, row) in rows.indexed) ...[
-              if (index > 0) Divider(height: 1, color: colors.divider),
-              row,
-            ],
-          ],
+      button: true,
+      enabled: onTap != null,
+      label: l10n.createCentreLabel,
+      value: name ?? l10n.createCentreChoose,
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('create.centre'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppSizes.fieldRadius),
+        // `InputDecorator` draws the theme's field around a plain text, so
+        // the button looks like the other fields of the form.
+        child: InputDecorator(
+          isEmpty: name == null,
+          decoration: InputDecoration(
+            enabled: onTap != null,
+            hintText: l10n.createCentreChoose,
+            suffixIcon: Icon(Icons.keyboard_arrow_down, color: colors.muted),
+          ),
+          child: Text(
+            name ?? '',
+            style: AppTextStyles.bodyLarge.copyWith(color: colors.ink),
+          ),
         ),
       ),
     );
   }
 }
 
-/// One centre of the list, or « + Ajouter « … » ».
-final class _CentreRow extends StatelessWidget {
-  const _CentreRow({
+/// What the sheet of centres returns. `sealed`: the screen handles each.
+sealed class _CentrePick {
+  const _CentrePick();
+}
+
+/// A centre of the list.
+final class _KnownCentrePick extends _CentrePick {
+  const _KnownCentrePick(this.centre);
+
+  final RescueCentre centre;
+}
+
+/// « + Nouveau centre de secours »: its name is typed next.
+final class _NewCentrePick extends _CentrePick {
+  const _NewCentrePick();
+}
+
+/// « Centre de secours » (CreateCentre mockup): the centres where the
+/// admin holds « Secteurs », ✓ on the one picked, a line saying why only
+/// those, then « + Nouveau centre de secours » under « Super
+/// administrateur seulement » for the holder of « centres » only.
+final class _CentreSheet extends ConsumerWidget {
+  const _CentreSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final state = ref.watch(newSectorProvider);
+    final picked = state.centreIsNew ? null : state.centre;
+    return SheetScaffold(
+      title: l10n.createCentreLabel,
+      spacing: 0,
+      children: [
+        const SizedBox(height: 8),
+        for (final centre in state.choices)
+          _SheetRow(
+            key: ValueKey('create.centre.${centre.key.value}'),
+            label: centre.name,
+            selected: centre == picked,
+            onTap: () => Navigator.of(context).pop(_KnownCentrePick(centre)),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          // Only the holder of `centres` reads of the super admin: nothing
+          // else in the app reveals the role (PLAN §5.23).
+          child: Text(
+            state.mayAddCentre
+                ? l10n.createCentreSheetHelpSuper
+                : l10n.createCentreSheetHelp,
+            style: AppTextStyles.helper.copyWith(
+              color: colors.muted,
+              height: 1.4,
+            ),
+          ),
+        ),
+        if (state.mayAddCentre) ...[
+          SectionHeader(
+            l10n.createCentreSuperOnly,
+            padding: const EdgeInsets.only(top: 14, bottom: 8),
+          ),
+          _SheetRow(
+            key: const Key('create.centre.new'),
+            label: l10n.createCentreNew,
+            icon: Icons.add,
+            color: colors.accent,
+            onTap: () => Navigator.of(context).pop(const _NewCentrePick()),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A row of the sheet of centres: a centre, ✓ when it is the one picked,
+/// or « + Nouveau centre de secours » in the accent red.
+final class _SheetRow extends StatelessWidget {
+  const _SheetRow({
     super.key,
     required this.label,
     required this.onTap,
+    this.selected = false,
     this.icon,
     this.color,
   });
 
   final String label;
   final VoidCallback onTap;
+  final bool selected;
   final IconData? icon;
-
-  /// The accent red for « Ajouter », the ink otherwise.
   final Color? color;
 
   @override
@@ -358,18 +429,18 @@ final class _CentreRow extends StatelessWidget {
     final icon = this.icon;
     return Semantics(
       button: true,
+      selected: selected,
       label: label,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(
-            minHeight: AppSizes.optionRowHeight,
+            minHeight: AppSizes.choiceRowHeight,
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizes.fieldPadding,
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.divider)),
           ),
-          alignment: Alignment.centerLeft,
           child: Row(
             spacing: 6,
             children: [
@@ -380,13 +451,123 @@ final class _CentreRow extends StatelessWidget {
                   label,
                   style: AppTextStyles.body.copyWith(
                     color: ink,
-                    fontWeight: icon == null ? null : FontWeight.w700,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              if (selected)
+                Icon(
+                  Icons.check,
+                  key: const Key('create.centre.picked'),
+                  size: AppSizes.smallIcon,
+                  color: colors.doneInk,
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// « Nouveau centre de secours »: its name, then « Ajouter », on only for
+/// a station the app does not know (« CS Villefranche existe déjà. »).
+/// Returns the centre typed, cleaned.
+final class _NewCentreDialog extends ConsumerStatefulWidget {
+  const _NewCentreDialog();
+
+  @override
+  ConsumerState<_NewCentreDialog> createState() => _NewCentreDialogState();
+}
+
+final class _NewCentreDialogState extends ConsumerState<_NewCentreDialog> {
+  final _typed = TextEditingController();
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final check = ref.watch(newSectorProvider).checkNewCentre(_typed.text);
+    final problem = switch (check) {
+      NewCentreTooLong() => l10n.createCentreTooLong(RescueCentre.maxLength),
+      NewCentreKnown(:final known) => l10n.createCentreKnown(known.name),
+      NewCentreBlank() || NewCentreFree() => null,
+    };
+    return AlertDialog(
+      title: Text(l10n.createCentreNew),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          TextField(
+            key: const Key('create.newCentre.name'),
+            controller: _typed,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(labelText: l10n.createCentreNewName),
+            // Redrawn at each key: the problem and « Ajouter » follow it.
+            onChanged: (_) => setState(() {}),
+          ),
+          if (problem != null) FieldProblem(problem),
+        ],
+      ),
+      actions: [
+        TextButton(
+          key: const Key('create.newCentre.cancel'),
+          style: TextButton.styleFrom(foregroundColor: colors.ink),
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          key: const Key('create.newCentre.add'),
+          style: TextButton.styleFrom(foregroundColor: colors.accent),
+          onPressed: switch (check) {
+            NewCentreFree(:final centre) => () => Navigator.of(
+              context,
+            ).pop(centre),
+            NewCentreBlank() || NewCentreTooLong() || NewCentreKnown() => null,
+          },
+          child: Text(l10n.createCentreNewAdd),
+        ),
+      ],
+    );
+  }
+}
+
+/// « Année » once the CS picked has a year: « 2026 (celle du CS) », not to
+/// be changed (CreateCentre mockup, PLAN §5.22).
+final class _YearOfCentre extends StatelessWidget {
+  const _YearOfCentre({required this.year});
+
+  final CampaignYear year;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          FieldLabel(l10n.createYearLabel),
+          Container(
+            constraints: const BoxConstraints(minHeight: AppSizes.fieldHeight),
+            alignment: Alignment.centerLeft,
+            child: Text(
+              l10n.createYearOfCentre('${year.value}'),
+              key: const Key('create.yearOfCentre'),
+              style: AppTextStyles.bodyLarge.copyWith(color: colors.muted),
+            ),
+          ),
+        ],
       ),
     );
   }

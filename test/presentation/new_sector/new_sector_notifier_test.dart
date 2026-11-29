@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/commune_search.dart';
+import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member_name.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/sector/sector_repository.dart';
 import 'package:tournee_calendriers/domain/shared/commune.dart';
@@ -17,6 +21,7 @@ import 'package:tournee_calendriers/presentation/new_sector/new_sector_notifier.
 import 'package:tournee_calendriers/presentation/new_sector/new_sector_state.dart';
 
 import '../../domain/sector/sector_fixtures.dart';
+import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_phone_settings.dart';
@@ -60,6 +65,7 @@ void main() {
   final now = DateTime.utc(2026, 11, 2, 14);
 
   late FakeMemberAccount account;
+  late FakeAdminStatus admins;
   late FakeSectorDirectory directory;
   late FakeSectorRepository sectors;
   late FakeMySectorsStore store;
@@ -70,6 +76,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         memberAccountProvider.overrideWithValue(account),
+        adminStatusProvider.overrideWithValue(admins),
         sectorDirectoryProvider.overrideWithValue(directory),
         sectorRepositoryProvider.overrideWithValue(sectors),
         mySectorsStoreProvider.overrideWithValue(store),
@@ -104,6 +111,15 @@ void main() {
 
   setUp(() {
     account = FakeMemberAccount(signedInMember: manuId);
+    // « Secteurs » in two CS: nothing is picked at once.
+    admins = FakeAdminStatus(
+      phoneGrants: AdminGrants(
+        centres: {
+          csVillefranche.key: Permission.values.toSet(),
+          csAnse.key: {Permission.sectors},
+        },
+      ),
+    );
     directory = FakeSectorDirectory()
       ..centres = [csAnse, csVillefranche, csVillefrancheSurSaone];
     sectors = FakeSectorRepository();
@@ -119,8 +135,9 @@ void main() {
       expect(state().yearInvalid, isFalse);
       expect(state().signedIn, isTrue);
       expect(state().hasName, isTrue);
-      expect(state().centreQuery, '');
       expect(state().centre, isNull);
+      expect(state().centreIsNew, isFalse);
+      expect(state().centreYear, const CentreYearOpen());
       expect(state().number, isNull);
       expect(
         state().known,
@@ -137,19 +154,21 @@ void main() {
       expect(state().hasName, isFalse);
     });
 
-    test(
-      'should offer only a new centre when the server cannot be reached',
-      () async {
-        directory.offline = true;
+    test('should offer nothing to pick when the server cannot be reached, '
+        'and list the centres on « Réessayer »', () async {
+      directory.offline = true;
 
-        await open(name: nameOf('Manu'));
-        form().typeCentre('villef');
+      await open(name: nameOf('Manu'));
 
-        expect(state().known, const CentresUnavailable());
-        expect(state().suggestions, isEmpty);
-        expect(state().newCentre, _centre('villef'));
-      },
-    );
+      expect(state().known, const CentresUnavailable());
+      expect(state().choices, isEmpty);
+
+      directory.offline = false;
+      await form().retryCentres();
+
+      expect(state().choices, [csAnse, csVillefranche]);
+      expect(directory.centresAsked, 2);
+    });
 
     test('should wait 300 ms after the typing by default', () {
       final defaults = ProviderContainer();
@@ -206,86 +225,314 @@ void main() {
     );
   });
 
-  group('the centre de secours', () {
-    setUp(() => open(name: nameOf('Manu')));
+  group('the centre de secours (PLAN §5.23)', () {
+    final csGleize = _centre('CS Gleizé');
 
-    test('should list every known centre before a station is named', () {
-      form().typeCentre('CS ');
+    SectorOverview overview(RescueCentre centre, CampaignYear campaign) =>
+        SectorOverview(
+          id: SectorId('s-${centre.key.value}-${campaign.value}'),
+          number: number12,
+          centre: centre,
+          campaign: campaign,
+          activeMembers: 3,
+          pendingRequests: 0,
+          callerIsActive: false,
+        );
 
-      expect(state().suggestions, [
-        csAnse,
-        csVillefranche,
-        csVillefrancheSurSaone,
-      ]);
-      expect(state().newCentre, isNull);
-    });
+    test('should list only the known centres where the admin holds '
+        '« Secteurs », by the server\'s order', () async {
+      await open(name: nameOf('Manu'));
 
-    test('should list the known centres the text names as stations', () {
-      form().typeCentre('villef');
-
-      expect(state().suggestions, [csVillefranche, csVillefrancheSurSaone]);
-    });
-
-    test('should offer to add a station no known centre is', () {
-      form().typeCentre('  CS   Gleizé ');
-
-      expect(state().suggestions, isEmpty);
-      expect(state().newCentre, _centre('CS Gleizé'));
-      expect(state().newCentre?.name, 'CS Gleizé');
-    });
-
-    test('should not offer to add a known station written another way', () {
-      form().typeCentre('CIS Villefranche');
-
-      expect(state().suggestions, [csVillefranche, csVillefrancheSurSaone]);
-      expect(state().newCentre, isNull);
-    });
-
-    test('should offer to add a name the list only starts like', () {
-      form().typeCentre('CS Villefranche Nord');
-
-      expect(state().newCentre, _centre('CS Villefranche Nord'));
-    });
-
-    test('should take the centre picked and close the list', () {
-      form().typeCentre('villef');
-
-      form().chooseCentre(csVillefranche);
-
-      expect(state().centre, csVillefranche);
-      expect(state().centreQuery, 'CS Villefranche');
-      expect(state().suggestions, isEmpty);
-      expect(state().newCentre, isNull);
-    });
-
-    test('should forget the centre picked when the text changes', () {
-      form().chooseCentre(csVillefranche);
-
-      form().typeCentre('CS Villefranch');
-
+      expect(state().choices, [csAnse, csVillefranche]);
       expect(state().centre, isNull);
-      expect(state().centreQuery, 'CS Villefranch');
     });
 
-    test('should accept a name of 80 characters', () {
-      form().typeCentre('A' * RescueCentre.maxLength);
+    test('should list none and offer no new centre to an admin without '
+        '« Secteurs »', () async {
+      admins = FakeAdminStatus(
+        phoneGrants: AdminGrants(
+          centres: {
+            csVillefranche.key: {
+              Permission.campaign,
+              Permission.teams,
+              Permission.streets,
+            },
+          },
+          global: {GlobalPermission.admins},
+        ),
+      );
 
-      expect(state().centreTooLong, isFalse);
-      expect(state().newCentre?.name, 'A' * RescueCentre.maxLength);
+      await open(name: nameOf('Manu'));
+
+      expect(state().choices, isEmpty);
+      expect(state().mayAddCentre, isFalse);
     });
 
-    test('should refuse a name of 81 characters', () {
-      form().typeCentre('A' * (RescueCentre.maxLength + 1));
+    test(
+      'should offer a new centre to the holder of « centres » only',
+      () async {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(global: {GlobalPermission.centres}),
+        );
 
-      expect(state().centreTooLong, isTrue);
-      expect(state().suggestions, isEmpty);
-      expect(state().newCentre, isNull);
+        await open(name: nameOf('Manu'));
+
+        expect(state().mayAddCentre, isTrue);
+        expect(state().choices, isEmpty);
+      },
+    );
+
+    test('should pick the only centre at once', () async {
+      admins = FakeAdminStatus(phoneIsAdmin: true);
+
+      await open(name: nameOf('Manu'));
+
+      expect(state().choices, [csVillefranche]);
+      expect(state().centre, csVillefranche);
+      expect(state().centreIsNew, isFalse);
     });
 
-    test('should not say a blank name is too long', () {
-      form().typeCentre('');
+    test('should pick the only centre once the grants are known', () async {
+      admins = FakeAdminStatus();
+      await open(name: nameOf('Manu'));
+      expect(state().centre, isNull);
 
-      expect(state().centreTooLong, isFalse);
+      admins.phoneGrants = AdminGrants(
+        centres: {
+          csVillefrancheSurSaone.key: {Permission.sectors},
+        },
+      );
+      await _settle();
+
+      expect(state().grants, admins.phoneGrants);
+      expect(state().centre, csVillefrancheSurSaone);
+    });
+
+    test('should keep the centre picked when the grants change', () async {
+      await open(name: nameOf('Manu'));
+      form().chooseCentre(csAnse);
+
+      admins.phoneIsAdmin = true;
+      await _settle();
+
+      expect(state().centre, csAnse);
+    });
+
+    test('should take the centre picked from the sheet', () async {
+      await open(name: nameOf('Manu'));
+
+      form().chooseCentre(csAnse);
+
+      expect(state().centre, csAnse);
+      expect(state().centreIsNew, isFalse);
+    });
+
+    group('the year', () {
+      test('should be the one the secteurs of the CS picked work on', () async {
+        directory.overviews = [
+          overview(csVillefranche, valueOf(CampaignYear.create(2027))),
+          overview(csAnse, campaign2026),
+        ];
+        await open(name: nameOf('Manu'));
+
+        form().chooseCentre(csVillefranche);
+        expect(state().centreYear, const CentreYearLoading());
+        expect(state().campaign, isNull);
+        await _settle();
+
+        expect(
+          state().centreYear,
+          CentreYearOfCentre(valueOf(CampaignYear.create(2027))),
+        );
+        expect(state().campaign, valueOf(CampaignYear.create(2027)));
+        expect(directory.allCentresAsked, [
+          {csVillefranche.key},
+        ]);
+      });
+
+      test('should be typed for a CS without secteur', () async {
+        directory.overviews = [overview(csAnse, campaign2026)];
+        await open(name: nameOf('Manu'));
+
+        form().chooseCentre(csVillefranche);
+        await _settle();
+        form().typeYear('2028');
+
+        expect(state().centreYear, const CentreYearOpen());
+        expect(state().campaign, valueOf(CampaignYear.create(2028)));
+      });
+
+      test('should be typed when the secteurs disagree', () async {
+        directory.overviews = [
+          overview(csVillefranche, campaign2026),
+          overview(csVillefranche, valueOf(CampaignYear.create(2027))),
+        ];
+        await open(name: nameOf('Manu'));
+
+        form().chooseCentre(csVillefranche);
+        await _settle();
+
+        expect(state().centreYear, const CentreYearOpen());
+        expect(state().campaign, campaign2026);
+      });
+
+      test('should be typed when the server cannot tell', () async {
+        directory.notAdmin = true;
+        await open(name: nameOf('Manu'));
+
+        form().chooseCentre(csVillefranche);
+        await _settle();
+
+        expect(state().centreYear, const CentreYearOpen());
+      });
+
+      test(
+        'should be the last centre\'s when an older one answers late',
+        () async {
+          directory.overviews = [overview(csVillefranche, campaign2026)];
+          await open(name: nameOf('Manu'));
+
+          form()
+            ..chooseCentre(csVillefranche)
+            ..chooseCentre(csAnse);
+          await _settle();
+
+          expect(state().centre, csAnse);
+          expect(state().centreYear, const CentreYearOpen());
+        },
+      );
+
+      test('should keep « Créer » off while it is on its way', () async {
+        await open(name: nameOf('Manu'));
+        form()
+          ..addCommune(villefrancheOption)
+          ..typeNumber('49');
+        await _settle();
+
+        form().chooseCentre(csVillefranche);
+
+        expect(state().canCreate, isFalse);
+        await _settle();
+        expect(state().canCreate, isTrue);
+      });
+    });
+
+    group('a new centre', () {
+      setUp(() {
+        admins = FakeAdminStatus(
+          phoneGrants: AdminGrants(
+            centres: {
+              csVillefranche.key: {Permission.sectors},
+            },
+            global: {GlobalPermission.centres},
+          ),
+        );
+      });
+
+      test('should say nothing names a station yet', () async {
+        await open(name: nameOf('Manu'));
+
+        expect(state().checkNewCentre('  CS  '), const NewCentreBlank());
+      });
+
+      test('should accept a name of 80 characters, not 81', () async {
+        await open(name: nameOf('Manu'));
+
+        expect(
+          state().checkNewCentre('A' * RescueCentre.maxLength),
+          NewCentreFree(_centre('A' * RescueCentre.maxLength)),
+        );
+        expect(
+          state().checkNewCentre('A' * (RescueCentre.maxLength + 1)),
+          const NewCentreTooLong(),
+        );
+      });
+
+      test('should say a known station is known, written another way or '
+          'not the admin\'s', () async {
+        await open(name: nameOf('Manu'));
+
+        expect(
+          state().checkNewCentre('CIS Villefranche'),
+          NewCentreKnown(csVillefranche),
+        );
+        expect(state().checkNewCentre('anse'), NewCentreKnown(csAnse));
+      });
+
+      test('should take a station no known centre is, cleaned', () async {
+        await open(name: nameOf('Manu'));
+
+        expect(
+          state().checkNewCentre('  CS   Gleizé '),
+          NewCentreFree(csGleize),
+        );
+      });
+
+      test('should pick the new centre, its year typed, and check the '
+          'number in it', () async {
+        directory.taken.add((csGleize.key, number49));
+        await open(name: nameOf('Manu'));
+        form()
+          ..chooseCentre(csVillefranche)
+          ..typeNumber('49');
+
+        form().chooseNewCentre(csGleize);
+        await _settle();
+
+        expect(state().centre, csGleize);
+        expect(state().centreIsNew, isTrue);
+        expect(state().centreYear, const CentreYearOpen());
+        expect(directory.takenAsked.last, (csGleize, number49));
+        expect(state().duplicate, DuplicateCheck.taken);
+      });
+
+      test('should go back to a known centre picked after it', () async {
+        await open(name: nameOf('Manu'));
+        form()
+          ..chooseNewCentre(csGleize)
+          ..chooseCentre(csVillefranche);
+
+        expect(state().centre, csVillefranche);
+        expect(state().centreIsNew, isFalse);
+      });
+
+      test('should not pick a known station as a new centre', () async {
+        await open(name: nameOf('Manu'));
+
+        form().chooseNewCentre(_centre('CIS Anse'));
+
+        // Still the only CS of the admin's, picked at once.
+        expect(state().centre, csVillefranche);
+        expect(state().centreIsNew, isFalse);
+      });
+
+      test('should not pick a new centre without « centres »', () async {
+        admins = FakeAdminStatus(phoneIsAdmin: true);
+        await open(name: nameOf('Manu'));
+
+        form().chooseNewCentre(csGleize);
+
+        expect(state().centre, csVillefranche);
+        expect(state().centreIsNew, isFalse);
+      });
+
+      test('should create the secteur with its new centre in the year '
+          'typed', () async {
+        await open(name: nameOf('Manu'));
+        form()
+          ..chooseNewCentre(csGleize)
+          ..addCommune(gleizeOption)
+          ..typeNumber('49')
+          ..typeYear('2027');
+        await _settle();
+
+        await form().create();
+
+        expect(state().run, isA<SectorCreated>());
+        final created = sectors.added.single;
+        expect(created.centre, csGleize);
+        expect(created.currentCampaign, valueOf(CampaignYear.create(2027)));
+      });
     });
   });
 
@@ -485,15 +732,18 @@ void main() {
       expect(state().canCreate, isTrue);
     });
 
-    test('should forget the answer when the centre is typed again', () async {
+    test('should ask again when another centre is picked', () async {
       directory.taken.add((csVillefranche.key, number49));
       await open(name: nameOf('Manu'));
       await fill();
+      expect(state().duplicate, DuplicateCheck.taken);
 
-      form().typeCentre('CS Ans');
-
+      form().chooseCentre(csAnse);
       expect(state().duplicate, DuplicateCheck.unknown);
-      expect(state().canCreate, isFalse);
+      await _settle();
+
+      expect(directory.takenAsked.last, (csAnse, number49));
+      expect(state().duplicate, DuplicateCheck.free);
     });
 
     test('should not ask without a centre picked', () async {
@@ -531,6 +781,31 @@ void main() {
       expect(created.members.single.name, nameOf('Manu'));
       expect(created.communes, [villefrancheCommune]);
       expect(store.mySectors.currentId, created.id);
+    });
+
+    test('should create it in the year of the CS', () async {
+      directory.overviews = [
+        SectorOverview(
+          id: SectorId('s12'),
+          number: number12,
+          centre: csVillefranche,
+          campaign: valueOf(CampaignYear.create(2027)),
+          activeMembers: 1,
+          pendingRequests: 0,
+          callerIsActive: false,
+        ),
+      ];
+      await open(name: nameOf('Manu'));
+      await fill();
+      // Typed before the CS had its year: the CS's wins.
+      form().typeYear('2030');
+
+      await form().create();
+
+      expect(
+        sectors.added.single.currentCampaign,
+        valueOf(CampaignYear.create(2027)),
+      );
     });
 
     test('should create it in the year typed', () async {
@@ -700,6 +975,29 @@ void main() {
         CentresLoaded([csAnse]).hashCode,
       );
       expect(CentresLoaded([csAnse]), isNot(CentresLoaded([csVillefranche])));
+    });
+
+    test('should equal years of a CS with the same year only', () {
+      final of2026 = CentreYearOfCentre(campaign2026);
+
+      expect(of2026, CentreYearOfCentre(campaign2026));
+      expect(of2026.hashCode, CentreYearOfCentre(campaign2026).hashCode);
+      expect(
+        of2026,
+        isNot(CentreYearOfCentre(valueOf(CampaignYear.create(2027)))),
+      );
+      expect(of2026, isNot(const CentreYearOpen()));
+      expect(of2026.toString(), 'CentreYearOfCentre(2026)');
+    });
+
+    test('should equal checks of a new centre with the same centre only', () {
+      expect(NewCentreKnown(csAnse), NewCentreKnown(csAnse));
+      expect(NewCentreKnown(csAnse).hashCode, NewCentreKnown(csAnse).hashCode);
+      expect(NewCentreKnown(csAnse), isNot(NewCentreKnown(csVillefranche)));
+      expect(NewCentreKnown(csAnse), isNot(NewCentreFree(csAnse)));
+      expect(NewCentreFree(csAnse), NewCentreFree(csAnse));
+      expect(NewCentreFree(csAnse).hashCode, NewCentreFree(csAnse).hashCode);
+      expect(NewCentreFree(csAnse), isNot(NewCentreFree(csVillefranche)));
     });
 
     test('should start with an invalid year when the clock is past 2099', () {

@@ -1559,17 +1559,34 @@
   "@accountOffline": { "description": "Line of « Nouveau secteur » and « Rejoindre » when the phone could not get its account, with « Réessayer »." },
   "createCentreLabel": "Centre de secours",
   "@createCentreLabel": { "description": "Label of the centre de secours field of « Nouveau secteur »." },
-  "createCentreListSemantics": "Centres de secours connus",
-  "@createCentreListSemantics": { "description": "Screen-reader name of the list of known centres under the field." },
-  "createCentreAdd": "Ajouter « {name} »",
-  "@createCentreAdd": {
-    "description": "Last row of the list of centres: adds the station typed.",
-    "placeholders": { "name": { "type": "String", "example": "CS Gleizé" } }
+  "createCentreChoose": "Choisir un centre de secours",
+  "@createCentreChoose": { "description": "The centre de secours field of « Nouveau secteur » while none is picked; a tap opens the sheet of centres." },
+  "createCentreSheetHelp": "Les centres où vous avez la permission «\u00a0Secteurs\u00a0».",
+  "createCentreSheetHelpSuper": "Les centres où vous avez la permission «\u00a0Secteurs\u00a0». Un nouveau centre\u00a0: le super administrateur.",
+  "@createCentreSheetHelpSuper": { "description": "Help of the CS sheet for the holder of the global « centres » only: nobody else learns the role exists (PLAN §5.23)." },
+  "@createCentreSheetHelp": { "description": "Under the centres of the « Centre de secours » sheet of « Nouveau secteur » (CreateCentre mockup)." },
+  "createCentreSuperOnly": "Super administrateur seulement",
+  "@createCentreSuperOnly": { "description": "Header over « Nouveau centre de secours » in the sheet, shown only to the one who may create a centre." },
+  "createCentreNew": "Nouveau centre de secours",
+  "@createCentreNew": { "description": "Last row of the sheet (after a +) and title of the window where its name is typed." },
+  "createCentreNewName": "Nom du centre",
+  "@createCentreNewName": { "description": "Label of the name field of « Nouveau centre de secours »." },
+  "createCentreKnown": "{name} existe déjà.",
+  "@createCentreKnown": {
+    "description": "Under the name of « Nouveau centre de secours » when the app already knows that station.",
+    "placeholders": { "name": { "type": "String", "example": "CS Villefranche" } }
   },
+  "createCentreNewAdd": "Ajouter",
+  "@createCentreNewAdd": { "description": "Button of « Nouveau centre de secours »: picks the centre typed." },
   "createCentreTooLong": "Nom limité à {max} caractères.",
   "@createCentreTooLong": {
     "description": "Under the centre de secours field when the name is too long.",
     "placeholders": { "max": { "type": "int", "example": "80" } }
+  },
+  "createYearOfCentre": "{year} (celle du CS)",
+  "@createYearOfCentre": {
+    "description": "« Année » of « Nouveau secteur » once the centre picked has secteurs: the year they work on, not to be changed.",
+    "placeholders": { "year": { "type": "String", "example": "2026" } }
   },
   "createNumberLabel": "N° de secteur",
   "@createNumberLabel": { "description": "Label of the number field of « Nouveau secteur »." },

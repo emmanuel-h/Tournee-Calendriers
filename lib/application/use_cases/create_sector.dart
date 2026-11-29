@@ -1,10 +1,13 @@
 import 'dart:math';
 
+import 'package:tournee_calendriers/application/ports/admin_status.dart';
 import 'package:tournee_calendriers/application/ports/clock.dart';
 import 'package:tournee_calendriers/application/ports/id_generator.dart';
 import 'package:tournee_calendriers/application/ports/member_account.dart';
 import 'package:tournee_calendriers/application/ports/my_sectors_store.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/application/use_cases/admins.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_roll_over.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/join_code.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
@@ -19,9 +22,10 @@ import 'package:tournee_calendriers/domain/sector/sector_summary.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 
-// « Nouveau secteur » (PLAN §5.2): the centres de secours to pick from,
-// the check that number + centre is free, and the creation itself. All of
-// it needs the network: only the server knows the other secteurs.
+// « Nouveau secteur » (PLAN §5.2, §5.23): the centres de secours to pick
+// from, the year of the one picked, the check that number + centre is
+// free, and the creation itself. All of it needs the network: only the
+// server knows the other secteurs.
 
 /// The centres de secours already known to the app, by name, for the
 /// creator to pick from. Fails with [DirectoryFailure.noNetwork] offline.
@@ -32,6 +36,45 @@ final class ListRescueCentres {
 
   Future<Result<List<RescueCentre>, DirectoryFailure>> call() =>
       _directory.rescueCentres();
+}
+
+/// The year of the CS [RescueCentre] (PLAN §5.22, « Secteurs follow the
+/// CS »): the campaign all its secteurs work on, which a new secteur there
+/// is created in. Null when it has no secteur yet, or when its secteurs
+/// disagree (nothing then says which year is the CS's: the creator
+/// chooses, as for a new CS). Signs in first when the phone has no
+/// account yet; fails with [DirectoryFailure.noNetwork] offline, and with
+/// [DirectoryFailure.notAdmin] when the server refuses the phone the
+/// CS's secteurs.
+final class ReadCentreYear {
+  const ReadCentreYear(this._directory, this._account);
+
+  final SectorDirectory _directory;
+  final MemberAccount _account;
+
+  Future<Result<CampaignYear?, DirectoryFailure>> call(
+    RescueCentre centre,
+  ) async {
+    final MemberId admin;
+    switch (await _account.signInIfNeeded()) {
+      case Ok(:final value):
+        admin = value;
+      case Err():
+        return const Err(DirectoryFailure.noNetwork);
+    }
+    switch (await _directory.allSectors(admin, centres: {centre.key})) {
+      case Err(:final failure):
+        return Err(failure);
+      case Ok(value: final sectors):
+        return Ok(switch (commonCampaignOf([
+          for (final sector in sectors)
+            if (sector.centre.isSameStationAs(centre)) sector.campaign,
+        ])) {
+          Ok(:final value) => value,
+          Err() => null,
+        });
+    }
+  }
 }
 
 /// Whether the secteur [SectorNumber] of [RescueCentre] already exists,
@@ -59,21 +102,28 @@ enum CreateSectorFailure {
   /// creation.
   noNetwork,
 
-  /// The server refused: the member is no longer an admin, though the
-  /// phone still showed « Créer » (« Vous n'êtes plus administrateur. »).
+  /// The member may not create a secteur in that centre de secours (PLAN
+  /// §5.23): no « Secteurs » in it, or a new CS without the global
+  /// « centres ». Said by the grants the phone knows, before the server
+  /// is asked, or by the server, which refuses it too: the grants changed
+  /// while the phone still showed the centre (« Vous n'êtes plus
+  /// administrateur. »).
   notAdmin,
 }
 
-/// « Créer »: signs in when the phone has no account yet, then stores a new
-/// secteur whose only member is the creator, covering the communes
-/// picked, with a join code drawn from the secure source, and opens it on
-/// the phone (« Mes secteurs », PLAN
-/// §5.3). Returns the secteur as stored: the server may have replaced a
-/// code another secteur held.
+/// « Créer »: signs in when the phone has no account yet, checks the
+/// member may create a secteur in the centre de secours (PLAN §5.23,
+/// `AdminGrants.mayCreateSectorIn`), then stores a new secteur whose only
+/// member is the creator, covering the communes picked, with a join code
+/// drawn from the secure source, and opens it on the phone (« Mes
+/// secteurs », PLAN §5.3). Returns the secteur as stored: the server may
+/// have replaced a code another secteur held.
 final class CreateSector {
   const CreateSector(
     this._sectors,
+    this._directory,
     this._account,
+    this._admins,
     this._mySectors,
     this._clock,
     this._ids,
@@ -81,7 +131,9 @@ final class CreateSector {
   );
 
   final SectorRepository _sectors;
+  final SectorDirectory _directory;
   final MemberAccount _account;
+  final AdminStatus _admins;
   final MySectorsStore _mySectors;
   final Clock _clock;
   final IdGenerator _ids;
@@ -108,6 +160,7 @@ final class CreateSector {
           SignInFailure.noNetwork => CreateSectorFailure.noNetwork,
         });
     }
+    if (await _refusal(centre) case final refusal?) return Err(refusal);
     final sector = Sector.createdBy(
       id: SectorId(_ids.newId()),
       number: number,
@@ -129,6 +182,29 @@ final class CreateSector {
       case Ok(value: final stored):
         await _open(stored);
         return Ok(stored);
+    }
+  }
+
+  /// Why the member may not create a secteur in [centre], or null when
+  /// they may. Whether the CS exists is asked of the server only when the
+  /// answer depends on it: with « Secteurs » there and the global
+  /// « centres », or with neither, it does not.
+  Future<CreateSectorFailure?> _refusal(RescueCentre centre) async {
+    final grants = await grantsOf(_admins);
+    final inExisting = grants.mayCreateSectorIn(centre.key, centreExists: true);
+    final inNew = grants.mayCreateSectorIn(centre.key, centreExists: false);
+    if (inExisting == inNew) {
+      return inExisting ? null : CreateSectorFailure.notAdmin;
+    }
+    switch (await _directory.rescueCentres()) {
+      // The list fails only offline (`SectorDirectory.rescueCentres`).
+      case Err():
+        return CreateSectorFailure.noNetwork;
+      case Ok(value: final known):
+        final exists = known.any(centre.isSameStationAs);
+        return grants.mayCreateSectorIn(centre.key, centreExists: exists)
+            ? null
+            : CreateSectorFailure.notAdmin;
     }
   }
 

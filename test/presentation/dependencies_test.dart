@@ -920,8 +920,32 @@ void main() {
       );
     });
 
-    test('should create with the bound repository, account, store, clock, ids '
-        'and random source', () async {
+    test('should read the year of a CS from the bound directory as the bound '
+        'account', () async {
+      sectorDirectory.overviews = [
+        SectorOverview(
+          id: sector12.id,
+          number: sector12.number,
+          centre: csVillefranche,
+          campaign: campaign2027,
+          activeMembers: 1,
+          pendingRequests: 0,
+          callerIsActive: false,
+        ),
+      ];
+
+      expect(
+        valueOf(await container.read(readCentreYearProvider)(csVillefranche)),
+        campaign2027,
+      );
+      expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);
+    });
+
+    test('should create with the bound repository, directory, account, admin '
+        'status, store, clock, ids and random source', () async {
+      // Known to the bound directory: « Secteurs » there is enough.
+      sectorDirectory.centres = [csVillefranche];
+
       final created = valueOf(
         await container.read(createSectorProvider)(
           centre: csVillefranche,
@@ -939,6 +963,7 @@ void main() {
       expect(created.createdAt, twoPm);
       expect(created.joinCode, codeOf('234567'));
       expect(mySectors.mySectors.currentId, created.id);
+      expect(sectorDirectory.centresAsked, 1);
     });
 
     test('should preview a code in the bound directory', () async {

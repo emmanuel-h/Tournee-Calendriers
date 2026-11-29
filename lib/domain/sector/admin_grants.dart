@@ -88,6 +88,17 @@ final class AdminGrants {
         (permissions) => permissions.contains(Permission.sectors),
       );
 
+  /// Whether a secteur may be created in the CS [centre] (PLAN §5.23):
+  /// with « Secteurs » in it when it exists ([centreExists]); a new CS,
+  /// created with its first secteur, only with [GlobalPermission.centres].
+  /// The security rules decide the same way.
+  bool mayCreateSectorIn(
+    RescueCentreKey centre, {
+    required bool centreExists,
+  }) => centreExists
+      ? may(Permission.sectors, centre)
+      : holds(GlobalPermission.centres);
+
   @override
   bool operator ==(Object other) {
     if (other is! AdminGrants ||

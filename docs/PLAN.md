@@ -308,7 +308,9 @@ an admin, shows only « Rejoindre un secteur », in red), and the bottom of the 
 - **Centre de secours:** a list of the CS already known to the app, filtered as you type, with
   *Ajouter « … »* at the bottom for a new one. Picking from the list avoids "CS Villefranche" and
   "CIS Villefranche-sur-Saône" becoming two stations. Comparison ignores case, accents and the
-  CS / CIS / "centre de secours" prefix.
+  CS / CIS / "centre de secours" prefix. **Since #181 (5.23):** a pick from a sheet of the CS
+  where the admin holds « Secteurs », no free text; only the holder of the global `centres`
+  types a new one (CreateCentre mockup, delivery note in 5.23).
 - **Année:** the campaign's year, pre-filled with the current year and editable (calendars sold
   in late 2026 may be called 2027).
 - **Code:** 6 random characters from an alphabet without look-alikes
@@ -325,7 +327,8 @@ an admin, shows only « Rejoindre un secteur », in red), and the bottom of the 
   `JoinCode.parse`, like a typed code, so any other QR code is refused as an invalid code. Drawn
   dark on white whatever the theme, so it scans.
 - An admin can regenerate the code from Équipe (old code stops working; members stay).
-- **Only admins create a secteur** (and so add a centre de secours), from #75 (5.12).
+- **Only admins create a secteur** (and so add a centre de secours), from #75 (5.12); since
+  #181, an admin with « Secteurs » in the CS, and a new CS only by the holder of `centres`.
 - **Communes** (#78, Create mockup): between « Centre de secours » and « N° de secteur »,
   « Communes », a chip per commune picked (« Villefranche-sur-Saône (69400) » and ✕, a 48 dp
   target) then the field « + Ajouter une commune… », which searches geo.api.gouv.fr as « Importer
@@ -2856,7 +2859,8 @@ are refused at sync.
   one by one (admins with « Campagne » only).
 
 **Delivered in #179 (T12.1, 2026-11-27)**, domain, rules and the existing screens; the
-Administrateurs screen is #180, the CS picked from a list in « Nouveau secteur » #181:
+Administrateurs screen is #180, the CS picked from a list in « Nouveau secteur » #181 (both
+delivered, notes below):
 
 - **Domain:** `Permission` (campaign, sectors, teams, streets) and `GlobalPermission` (admins,
   centres) in `domain/sector/permission.dart`; `AdminGrants` (`admin_grants.dart`): the
@@ -2892,6 +2896,35 @@ Administrateurs screen is #180, the CS picked from a list in « Nouveau secteur 
   pass for the user's document (`firebase/test/previous_app.test.mjs`).
 - **Privacy:** one sentence in « Compte » (`PRIVACY.md` and Confidentialité), for the user's
   review: an admin's name and CS are stored and readable by any account of the app.
+
+**Delivered in #181 (T12.3, 2026-11-29)**, « Nouveau secteur » (CreateCentre mockup), no rules
+change; replaces the typed « Centre de secours » of 5.2:
+
+- **Domain:** `AdminGrants.mayCreateSectorIn(centre, centreExists:)`: an existing CS needs
+  « Secteurs » in it, a new CS the global `centres` (« Secteurs » granted for a CS that does not
+  exist yet is not enough), as the rules decide.
+- **Application:** `CreateSector` reads the phone's grants (`grantsOf`) and refuses with
+  `notAdmin` before the server is asked; whether the CS exists is asked
+  (`SectorDirectory.rescueCentres`, offline `noNetwork`) only when the answer depends on it
+  (one of the two permissions held, not both). `ReadCentreYear`: the year all the CS's
+  secteurs work on (`allSectors` of that CS, `commonCampaignOf`), none when it has no secteur
+  or its secteurs disagree.
+- **Screen:** « Centre de secours » is a field-shaped button (« Choisir un centre de secours »
+  until picked, ▾) opening a sheet « Centre de secours »: the known `rescueCentres` where the
+  admin holds « Secteurs », by name, ✓ on the one picked; « Les centres où vous avez la
+  permission « Secteurs ». Un nouveau centre : le super administrateur. »; then, for the
+  holder of `centres` only, « SUPER ADMINISTRATEUR SEULEMENT » and « + Nouveau centre de
+  secours », which opens a window « Nouveau centre de secours » (« Nom du centre »,
+  « Annuler » / « Ajouter »; « Nom limité à 80 caractères. », « CS Villefranche existe
+  déjà. » for a station the app knows, written any way, the admin's or not: « Ajouter » off).
+  A single CS in the sheet is picked at once (the sheet still opens, for « + Nouveau »).
+  « Année »: « 2026 (celle du CS) », fixed, once the CS picked has secteurs on one year;
+  typed as before (the phone's year) for a new CS, a CS without secteur, secteurs on
+  different years, or no answer; « Créer » waits while the year is read. The centres not
+  listed (offline): « Pas de réseau : la liste ne peut pas être affichée. » and
+  « Réessayer ». The admin flow (`integration_test/admin_test.dart`) picks the only CS at once
+  with its year, and the super admin creates the CS Gleizé with its secteur 1 through the
+  real rules.
 
 **Delivered in #180 (T12.2, 2026-11-29)**, the Administrateurs screen, no rules change:
 

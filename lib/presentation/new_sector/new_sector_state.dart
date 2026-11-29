@@ -1,4 +1,6 @@
+import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/permission.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
@@ -6,8 +8,8 @@ import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/shared/same_items.dart';
 import 'package:tournee_calendriers/presentation/import_streets/import_state.dart';
 
-/// The centres de secours the app knows, as far as the screen got them.
-/// `sealed`: the picker handles each case.
+/// The centres de secours the app knows (`rescueCentres`), as far as the
+/// screen got them. `sealed`: the picker handles each case.
 sealed class KnownCentres {
   const KnownCentres();
 }
@@ -17,7 +19,8 @@ final class CentresLoading extends KnownCentres {
   const CentresLoading();
 }
 
-/// The [centres] the app knows, by name.
+/// The [centres] the app knows, by name: every one, the admin's or not, so
+/// a new CS typed can be told apart from a known one.
 final class CentresLoaded extends KnownCentres {
   CentresLoaded(List<RescueCentre> centres)
     : centres = List.unmodifiable(centres);
@@ -32,7 +35,7 @@ final class CentresLoaded extends KnownCentres {
   int get hashCode => Object.hashAll(centres);
 }
 
-/// The server could not be reached: only a new centre can be added.
+/// The server could not be reached: nothing to pick (« Réessayer »).
 final class CentresUnavailable extends KnownCentres {
   const CentresUnavailable();
 }
@@ -119,15 +122,100 @@ final class SectorCreated extends CreateRun {
   String toString() => 'SectorCreated($number, $centre, $code)';
 }
 
-/// What « Nouveau secteur » shows (PLAN §5.2, Create and CreateTaken
-/// mockups). Immutable: the notifier replaces it with [copyWith].
+/// The year « Année » shows (PLAN §5.22, « Secteurs follow the CS »).
+/// `sealed`: the screen handles each case.
+sealed class CentreYear {
+  const CentreYear();
+}
+
+/// The creator types it: no CS picked yet, a new CS, or one without a year
+/// of its own (no secteur yet, secteurs on different years, or the server
+/// could not tell).
+final class CentreYearOpen extends CentreYear {
+  const CentreYearOpen();
+}
+
+/// The year of the CS picked is on its way: « Créer » waits for it.
+final class CentreYearLoading extends CentreYear {
+  const CentreYearLoading();
+}
+
+/// The CS picked works on [year]: the new secteur is created in it,
+/// « 2026 (celle du CS) », not to be changed.
+final class CentreYearOfCentre extends CentreYear {
+  const CentreYearOfCentre(this.year);
+
+  final CampaignYear year;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreYearOfCentre && other.year == year;
+
+  @override
+  int get hashCode => year.hashCode;
+
+  @override
+  String toString() => 'CentreYearOfCentre(${year.value})';
+}
+
+/// What the name typed for « + Nouveau centre de secours » would give.
+/// `sealed`: the screen words each case.
+sealed class NewCentreCheck {
+  const NewCentreCheck();
+}
+
+/// Nothing names a station yet: « Ajouter » stays off, nothing is said.
+final class NewCentreBlank extends NewCentreCheck {
+  const NewCentreBlank();
+}
+
+/// Longer than `RescueCentre.maxLength` (« Nom limité à 80 caractères. »).
+final class NewCentreTooLong extends NewCentreCheck {
+  const NewCentreTooLong();
+}
+
+/// The app already knows that station, as [known] (« CS Villefranche
+/// existe déjà. »): it is picked from the list, by an admin with
+/// « Secteurs » in it.
+final class NewCentreKnown extends NewCentreCheck {
+  const NewCentreKnown(this.known);
+
+  final RescueCentre known;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NewCentreKnown && other.known == known;
+
+  @override
+  int get hashCode => known.hashCode;
+}
+
+/// A station the app does not know: [centre] may be added.
+final class NewCentreFree extends NewCentreCheck {
+  const NewCentreFree(this.centre);
+
+  final RescueCentre centre;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NewCentreFree && other.centre == centre;
+
+  @override
+  int get hashCode => centre.hashCode;
+}
+
+/// What « Nouveau secteur » shows (PLAN §5.2, §5.23; Create, CreateTaken
+/// and CreateCentre mockups). Immutable: the notifier replaces it with
+/// [copyWith].
 final class NewSectorState {
   NewSectorState({
     required this.signedIn,
     required this.hasName,
-    required this.centreQuery,
+    required this.grants,
     required this.centre,
+    required this.centreIsNew,
     required this.known,
+    required this.centreYear,
     required this.number,
     required this.numberInvalid,
     required this.initialYear,
@@ -143,6 +231,7 @@ final class NewSectorState {
     required String initialYear,
     required bool signedIn,
     required bool hasName,
+    AdminGrants grants = AdminGrants.none,
   }) {
     final year = switch (CampaignYear.parse(initialYear)) {
       Ok(:final value) => value,
@@ -151,9 +240,11 @@ final class NewSectorState {
     return NewSectorState(
       signedIn: signedIn,
       hasName: hasName,
-      centreQuery: '',
+      grants: grants,
       centre: null,
+      centreIsNew: false,
       known: const CentresLoading(),
+      centreYear: const CentreYearOpen(),
       number: null,
       numberInvalid: false,
       initialYear: initialYear,
@@ -170,13 +261,21 @@ final class NewSectorState {
   /// The member gave their first name, which the team will see.
   final bool hasName;
 
-  /// The text of « Centre de secours », as typed.
-  final String centreQuery;
+  /// What the phone may do as an admin (`adminProvider`): which CS it
+  /// lists, and whether it may add one.
+  final AdminGrants grants;
 
-  /// The centre picked from the list or added; null while the member
-  /// types.
+  /// The centre picked from the list or added; null until then.
   final RescueCentre? centre;
+
+  /// [centre] is a new CS, typed under « + Nouveau centre de secours »:
+  /// it is created with the secteur.
+  final bool centreIsNew;
+
   final KnownCentres known;
+
+  /// What « Année » shows for [centre].
+  final CentreYear centreYear;
 
   /// The number typed, when valid.
   final SectorNumber? number;
@@ -188,7 +287,7 @@ final class NewSectorState {
   /// What « Année » holds when the screen opens: the current year.
   final String initialYear;
 
-  /// The year typed, when valid.
+  /// The year typed, when valid (used while [centreYear] is open).
   final CampaignYear? year;
 
   /// The year typed is not one (« Une année de 2000 à 2099. »).
@@ -205,45 +304,49 @@ final class NewSectorState {
   bool get canAddCommune =>
       communes.length < Sector.maxCommunes && run is! SectorCreated;
 
-  /// The centre typed, as a station (null when blank or too long).
-  RescueCentre? get _typedCentre => switch (RescueCentre.create(centreQuery)) {
-    Ok(:final value) => value,
-    Err() => null,
-  };
-
-  /// The name typed is longer than `RescueCentre.maxLength`.
-  bool get centreTooLong => switch (RescueCentre.create(centreQuery)) {
-    Err(failure: RescueCentreFailure.tooLong) => true,
-    Ok() || Err() => false,
-  };
-
   List<RescueCentre> get _knownCentres => switch (known) {
     CentresLoaded(:final centres) => centres,
     CentresLoading() || CentresUnavailable() => const [],
   };
 
-  /// The known centres the typed text names, while none is picked: all of
-  /// them before anything that names a station is typed. Compared as
-  /// stations (`RescueCentreKey`): « villef » finds « CS Villefranche » and
-  /// « CIS Villefranche-sur-Saône ».
-  List<RescueCentre> get suggestions {
-    if (centre != null || centreTooLong) return const [];
-    final typed = _typedCentre;
-    if (typed == null) return _knownCentres;
-    return [
-      for (final known in _knownCentres)
-        if (known.key.value.contains(typed.key.value)) known,
-    ];
+  /// The sheet of « Centre de secours »: the known centres where the
+  /// admin holds « Secteurs » (PLAN §5.23), by name. No free text: a CS
+  /// not listed is not the admin's to create secteurs in.
+  List<RescueCentre> get choices => [
+    for (final centre in _knownCentres)
+      if (grants.may(Permission.sectors, centre.key)) centre,
+  ];
+
+  /// « + Nouveau centre de secours » shows: only for the holder of the
+  /// global « centres » (the super admin), whom the rules alone let
+  /// create a CS.
+  bool get mayAddCentre => grants.holds(GlobalPermission.centres);
+
+  /// What [typed], under « + Nouveau centre de secours », would add.
+  /// Compared as stations (`RescueCentreKey`) with every centre the app
+  /// knows: « CIS Villefranche » is the CS Villefranche.
+  NewCentreCheck checkNewCentre(String typed) {
+    switch (RescueCentre.create(typed)) {
+      case Err(failure: RescueCentreFailure.blank):
+        return const NewCentreBlank();
+      case Err(failure: RescueCentreFailure.tooLong):
+        return const NewCentreTooLong();
+      case Ok(value: final centre):
+        for (final known in _knownCentres) {
+          if (known.isSameStationAs(centre)) return NewCentreKnown(known);
+        }
+        return NewCentreFree(centre);
+    }
   }
 
-  /// The station the typed text would add (« Ajouter « villef » »), while
-  /// none is picked and no known one is that same station.
-  RescueCentre? get newCentre {
-    final typed = _typedCentre;
-    if (centre != null || typed == null) return null;
-    if (_knownCentres.any(typed.isSameStationAs)) return null;
-    return typed;
-  }
+  /// The year the secteur is created in: the CS's, or the one typed when
+  /// the CS has none; null while it is on its way or the typed one is not
+  /// a year.
+  CampaignYear? get campaign => switch (centreYear) {
+    CentreYearOfCentre(:final year) => year,
+    CentreYearOpen() => year,
+    CentreYearLoading() => null,
+  };
 
   /// « Créer » can be pressed.
   bool get canCreate =>
@@ -252,20 +355,23 @@ final class NewSectorState {
       centre != null &&
       communes.isNotEmpty &&
       number != null &&
-      year != null &&
+      campaign != null &&
       duplicate != DuplicateCheck.taken &&
       (run is CreateIdle || run is CreateOffline);
 
   /// The secteur exists: the form is done with.
   bool get isCreated => run is SectorCreated;
 
-  /// A copy with the given fields replaced. [centre] is a function so it
-  /// can be set back to null: `copyWith(centre: () => null)`.
+  /// A copy with the given fields replaced. [number] and [year] are
+  /// functions so they can be set back to null: `copyWith(number: () =>
+  /// null)`.
   NewSectorState copyWith({
     bool? signedIn,
-    String? centreQuery,
-    RescueCentre? Function()? centre,
+    AdminGrants? grants,
+    RescueCentre? centre,
+    bool? centreIsNew,
     KnownCentres? known,
+    CentreYear? centreYear,
     SectorNumber? Function()? number,
     bool? numberInvalid,
     CampaignYear? Function()? year,
@@ -276,9 +382,11 @@ final class NewSectorState {
   }) => NewSectorState(
     signedIn: signedIn ?? this.signedIn,
     hasName: hasName,
-    centreQuery: centreQuery ?? this.centreQuery,
-    centre: centre == null ? this.centre : centre(),
+    grants: grants ?? this.grants,
+    centre: centre ?? this.centre,
+    centreIsNew: centreIsNew ?? this.centreIsNew,
     known: known ?? this.known,
+    centreYear: centreYear ?? this.centreYear,
     number: number == null ? this.number : number(),
     numberInvalid: numberInvalid ?? this.numberInvalid,
     initialYear: initialYear,

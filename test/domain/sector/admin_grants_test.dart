@@ -170,6 +170,70 @@ void main() {
     });
   });
 
+  group('creating a secteur in a CS', () {
+    test('should be allowed in an existing CS with « Secteurs » in it', () {
+      final grants = AdminGrants(
+        centres: {
+          villefranche: {Permission.sectors},
+        },
+      );
+
+      expect(
+        grants.mayCreateSectorIn(villefranche, centreExists: true),
+        isTrue,
+      );
+    });
+
+    test('should be refused in an existing CS with « Secteurs » elsewhere '
+        'only, or the other permissions there', () {
+      final grants = AdminGrants(
+        centres: {
+          villefranche: {
+            Permission.campaign,
+            Permission.teams,
+            Permission.streets,
+          },
+          gleize: {Permission.sectors},
+        },
+      );
+
+      expect(
+        grants.mayCreateSectorIn(villefranche, centreExists: true),
+        isFalse,
+      );
+    });
+
+    test('should be refused in an existing CS to the holder of « centres » '
+        'alone', () {
+      final grants = AdminGrants(
+        global: {GlobalPermission.centres, GlobalPermission.admins},
+      );
+
+      expect(
+        grants.mayCreateSectorIn(villefranche, centreExists: true),
+        isFalse,
+      );
+    });
+
+    test('should be allowed in a new CS to the holder of « centres »', () {
+      final grants = AdminGrants(global: {GlobalPermission.centres});
+
+      expect(grants.mayCreateSectorIn(gleize, centreExists: false), isTrue);
+    });
+
+    test('should be refused in a new CS without « centres », even with '
+        '« Secteurs » granted for it', () {
+      final grants = AdminGrants(
+        centres: {
+          gleize: {Permission.sectors},
+        },
+        global: {GlobalPermission.admins},
+      );
+
+      expect(grants.mayCreateSectorIn(gleize, centreExists: false), isFalse);
+    });
+  });
+
   group('equality', () {
     AdminGrants lea() => AdminGrants(
       centres: {

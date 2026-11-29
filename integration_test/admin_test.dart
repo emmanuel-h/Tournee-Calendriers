@@ -203,10 +203,10 @@ void main() {
   tearDownAll(() => FirebaseAuth.instance.signOut());
 
   testWidgets(
-    'should let an admin of the CS create a secteur, visit and join another '
-    'one; give the super admin no power over secteurs, but let them add an '
-    'admin and remove them; and say « Vous n\'êtes plus administrateur. » '
-    'once admins/{uid} is removed',
+    'should let an admin of the CS create a secteur in it, visit and join '
+    'another one; give the super admin no power over secteurs, but let them '
+    'add an admin and remove them, and create a new CS with its first '
+    'secteur; and offer nothing once admins/{uid} is removed',
     (tester) async {
       final storage = await Directory.systemTemp.createTemp('admin_flow');
       addTearDown(() => storage.delete(recursive: true));
@@ -252,10 +252,11 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, const Key('welcome.create'));
 
-      // « Nouveau secteur »: the CS Villefranche (known to the server
-      // since the 12), number 49, the year as given, « Créer ».
-      await tester.enterText(find.byKey(const Key('create.centre')), 'villef');
-      await _tap(tester, const ValueKey('create.centre.villefranche'));
+      // « Nouveau secteur »: the CS Villefranche, the only one where Sam
+      // holds « Secteurs », picked at once (#181); its year is the 12's.
+      // Number 49, « Créer ».
+      await _waitFor(tester, find.text('2026 (celle du CS)'));
+      expect(find.text('CS Villefranche'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('communes.field')), 'Villef');
       await tester.pumpAndSettle();
       await _tap(tester, const ValueKey('communes.suggestion.69264'));
@@ -356,26 +357,46 @@ void main() {
       await _tap(tester, const Key('team.changeSector'));
       expect(find.byKey(const Key('mySectors.all')), findsNothing);
 
-      // « Créer » still shows (« centres » creates a new CS), but not in
-      // the CS Villefranche, where the super admin holds no « Secteurs »:
-      // the server refuses, the screen says why.
+      // « Créer » still shows: « centres » creates a new CS (#181). The
+      // sheet lists no CS (no « Secteurs » anywhere); the CS Villefranche
+      // typed as new is known; the CS Gleizé is created with its secteur 1,
+      // in one write through the real rules.
       await _tap(tester, const Key('mySectors.create'));
-      await tester.enterText(find.byKey(const Key('create.centre')), 'villef');
-      await _tap(tester, const ValueKey('create.centre.villefranche'));
+      await _tap(tester, const Key('create.centre'));
+      expect(
+        find.byKey(const ValueKey('create.centre.villefranche')),
+        findsNothing,
+      );
+      await _tap(tester, const Key('create.centre.new'));
+      await tester.enterText(
+        find.byKey(const Key('create.newCentre.name')),
+        'CIS Villefranche',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('CS Villefranche existe déjà.'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('create.newCentre.name')),
+        'CS Gleizé',
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, const Key('create.newCentre.add'));
       await tester.enterText(find.byKey(const Key('communes.field')), 'Villef');
       await tester.pumpAndSettle();
       await _tap(tester, const ValueKey('communes.suggestion.69264'));
-      await tester.enterText(find.byKey(const Key('create.number')), '50');
+      await tester.enterText(find.byKey(const Key('create.number')), '1');
+      // A new CS has no year yet: typed, whatever the phone's calendar.
+      await tester.enterText(find.byKey(const Key('create.year')), '2026');
       await tester.pumpAndSettle(const Duration(milliseconds: 400));
       await _tap(tester, const Key('create.create'));
-      await _waitFor(tester, find.byKey(const Key('create.notAdmin')));
-      expect(find.text("Vous n'êtes plus administrateur."), findsOneWidget);
+      await _waitFor(tester, find.byKey(const Key('create.code')));
+      expect(await _asOwner('GET', 'rescueCentres/gleize'), 200);
+      await _tap(tester, const Key('create.continue'));
+      expect(find.text('Secteur 1 · 2026'), findsOneWidget);
+      await _tap(tester, const Key('home.sector'));
 
       // The console removes admins/{uid}: back on Secteur, « Mes
       // secteurs » no longer offers « Créer ».
       expect(await _asOwner('DELETE', 'admins/$uid'), 200);
-      await tester.tap(find.byTooltip('Retour'));
-      await tester.pumpAndSettle();
       await _tap(tester, const Key('team.changeSector'));
       expect(find.byKey(const Key('mySectors.create')), findsNothing);
       expect(find.byKey(const Key('mySectors.all')), findsNothing);
