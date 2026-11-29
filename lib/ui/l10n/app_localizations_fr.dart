@@ -1200,6 +1200,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.';
 
   @override
+  String get release0270Icon =>
+      'Nouvelle icône de l\'application, nouvel écran de démarrage et nouvelle icône des rappels.';
+
+  @override
+  String get release0270Admins =>
+      'Les administrateurs sont nommés depuis l\'application, chacun avec ses droits par centre de secours.';
+
+  @override
   String get release0260Permissions =>
       'Les administrateurs agissent seulement dans les centres de secours et avec les droits qui leur sont donnés.';
 

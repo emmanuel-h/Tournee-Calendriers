@@ -1738,6 +1738,18 @@ abstract class AppLocalizations {
   /// **'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.'**
   String get release0250Building;
 
+  /// Line of « Nouveautés » for 0.27.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Nouvelle icône de l\'application, nouvel écran de démarrage et nouvelle icône des rappels.'**
+  String get release0270Icon;
+
+  /// Line of « Nouveautés » for 0.27.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les administrateurs sont nommés depuis l\'application, chacun avec ses droits par centre de secours.'**
+  String get release0270Admins;
+
   /// Line of « Nouveautés » for 0.26.0.
   ///
   /// In fr, this message translates to:

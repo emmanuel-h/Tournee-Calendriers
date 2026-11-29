@@ -30,6 +30,11 @@ final class Release {
 /// day it is published, and its lines to `app_fr.arb`.
 final shippedReleases = [
   Release(
+    version: '0.27.0',
+    date: DateTime(2026, 11, 29),
+    notes: (l10n) => [l10n.release0270Icon, l10n.release0270Admins],
+  ),
+  Release(
     version: '0.26.0',
     date: DateTime(2026, 11, 27),
     notes: (l10n) => [l10n.release0260Permissions, l10n.release0260Delete],
