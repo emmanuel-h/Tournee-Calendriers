@@ -7,9 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/street/building/dwelling.dart';
 import 'package:tournee_calendriers/domain/street/building/staircase_name.dart';
-import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
 import 'package:tournee_calendriers/presentation/building/building_grid_notifier.dart';
 import 'package:tournee_calendriers/presentation/building/building_grid_state.dart';
+import 'package:tournee_calendriers/presentation/campaign/street_setup_open.dart';
 import 'package:tournee_calendriers/presentation/house_sheet/house_sheet_state.dart';
 import 'package:tournee_calendriers/presentation/round/given_donation.dart';
 import 'package:tournee_calendriers/presentation/round/marking_access.dart';
@@ -273,8 +273,10 @@ final class _BuildingGridSheetState extends ConsumerState<BuildingGridSheet>
               BuildingGridShown() => _Actions(
                 // Changing the building is preparing the street: a member,
                 // or an admin visiting with « Rues » in the secteur's CS
-                // (PLAN §5.23). Hidden otherwise, as ✏ of the street is.
-                onManage: ref.watch(canPrepareStreetsProvider)
+                // (PLAN §5.23); once the year is ended, an admin with
+                // « Rues » only (§5.22). Hidden otherwise, as ✏ of the
+                // street is.
+                onManage: ref.watch(canChangeStreetSetupProvider)
                     ? () => unawaited(_manage(state))
                     : null,
                 onDetails: _openDetails,

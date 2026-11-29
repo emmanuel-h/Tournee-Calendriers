@@ -589,9 +589,16 @@ final openAsAdminProvider = Provider(
   (ref) => OpenAsAdmin(ref.watch(mySectorsStoreProvider)),
 );
 
-/// The year of a CS (PLAN §5.10, §5.22), for the CS page to come (#40):
-/// one secteur moved to a later year, every secteur of a centre ended,
-/// reopened or moved on one year, and whether a campaign is ended.
+/// The year of a CS (PLAN §5.10, §5.22), for the CS page: what it shows of
+/// a centre, one secteur moved to a later year, every secteur of a centre
+/// ended, reopened or moved on one year, and whether a campaign is ended.
+final readCentreProvider = Provider(
+  (ref) => ReadCentre(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(campaignStoreProvider),
+  ),
+);
 final rollOverSectorProvider = Provider(
   (ref) => RollOverSector(ref.watch(campaignStoreProvider)),
 );

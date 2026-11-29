@@ -5,16 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/presentation/all_sectors/all_sectors_notifier.dart';
 import 'package:tournee_calendriers/presentation/all_sectors/all_sectors_state.dart';
-import 'package:tournee_calendriers/ui/components/app_buttons.dart';
-import 'package:tournee_calendriers/ui/components/section_header.dart';
+import 'package:tournee_calendriers/ui/components/screen_problem.dart';
 import 'package:tournee_calendriers/ui/l10n/app_localizations.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/theme/app_colors.dart';
 import 'package:tournee_calendriers/ui/theme/app_sizes.dart';
 import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 
-/// « Tous les secteurs » (PLAN §5.12, AllSectors mockup), for admins:
-/// every secteur of the app under its centre de secours, with its members,
+/// « Tous les secteurs » (PLAN §5.12, §5.22, AllTournees mockup), for
+/// admins: every secteur of the app under its centre de secours, whose
+/// header (« CS VILLEFRANCHE · 2026 », « Gérer le CS › ») opens the CS
+/// page, each secteur with its members,
 /// its waiting requests (a red dot) and « vous en êtes membre ». A tap opens
 /// it on the normal screens. Needs the network: offline it says so and
 /// offers « Réessayer ».
@@ -50,14 +51,15 @@ final class AllSectorsScreen extends ConsumerWidget {
           AllSectorsLoading() => const Center(
             child: CircularProgressIndicator(),
           ),
-          AllSectorsOffline() => _Problem(
+          AllSectorsOffline() => ScreenProblem(
             message: l10n.allSectorsOffline,
             messageKey: const Key('allSectors.offline'),
+            retryKey: const Key('allSectors.retry'),
             onRetry: () =>
                 unawaited(ref.read(allSectorsProvider.notifier).retry()),
           ),
           // Asking again would be refused again: no « Réessayer ».
-          AllSectorsNotAdmin() => _Problem(
+          AllSectorsNotAdmin() => ScreenProblem(
             message: l10n.notAdminAnyMore,
             messageKey: const Key('allSectors.notAdmin'),
           ),
@@ -73,7 +75,18 @@ final class AllSectorsScreen extends ConsumerWidget {
                   ),
                 ),
               for (final group in groups) ...[
-                SectionHeader(group.centre),
+                _CentreHeader(
+                  key: ValueKey('allSectors.centre.${group.station.key.value}'),
+                  group: group,
+                  onTap: () async {
+                    await context.push(AppRoutes.centre, extra: group.station);
+                    // The year may have moved on the CS page: the list is
+                    // read again, as a visit would.
+                    if (context.mounted) {
+                      unawaited(ref.read(allSectorsProvider.notifier).retry());
+                    }
+                  },
+                ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     border: Border(top: BorderSide(color: colors.divider)),
@@ -109,54 +122,6 @@ final class AllSectorsScreen extends ConsumerWidget {
             ],
           ),
         },
-      ),
-    );
-  }
-}
-
-/// Why the list cannot be shown, centred: « Pas de réseau : la liste ne
-/// peut pas être affichée. » with « Réessayer » ([onRetry]), or « Vous
-/// n'êtes plus administrateur. » alone.
-final class _Problem extends StatelessWidget {
-  const _Problem({
-    required this.message,
-    required this.messageKey,
-    this.onRetry,
-  });
-
-  final String message;
-  final Key messageKey;
-  final VoidCallback? onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final colors = AppColors.of(context);
-    final onRetry = this.onRetry;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                message,
-                key: messageKey,
-                textAlign: TextAlign.center,
-                style: AppTextStyles.body.copyWith(color: colors.muted),
-              ),
-            ),
-            if (onRetry != null)
-              PillButton(
-                key: const Key('allSectors.retry'),
-                label: l10n.retry,
-                onPressed: onRetry,
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -236,6 +201,70 @@ final class _OverviewTile extends StatelessWidget {
                   Icons.chevron_right,
                   size: AppSizes.smallIcon,
                   color: colors.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A centre's header (AllTournees mockup): « CS VILLEFRANCHE · 2026 », or
+/// « … · TERMINÉE » once ended, then « Gérer le CS › », which opens the CS
+/// page ([onTap]). A button for screen readers, at least 48 dp high.
+final class _CentreHeader extends StatelessWidget {
+  const _CentreHeader({super.key, required this.group, required this.onTap});
+
+  final CentreGroup group;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final (label, semantics) = group.ended
+        ? (
+            l10n.allSectorsCentreEnded(group.centre, group.year),
+            l10n.allSectorsCentreEndedSemantics(group.centre, group.year),
+          )
+        : (
+            l10n.allSectorsCentre(group.centre, group.year),
+            l10n.allSectorsCentreSemantics(group.centre, group.year),
+          );
+    return Semantics(
+      button: true,
+      label: semantics,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.minTapTarget),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(
+                    label.toUpperCase(),
+                    style: AppTextStyles.sectionHeader.copyWith(
+                      color: colors.muted,
+                    ),
+                  ),
+                ),
+                Text(
+                  l10n.allSectorsCentreManage,
+                  style: AppTextStyles.small.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  size: AppSizes.smallIcon,
+                  color: colors.ink,
                 ),
               ],
             ),

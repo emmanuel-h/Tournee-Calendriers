@@ -18,13 +18,18 @@ final class FakeCampaignStore implements CampaignStore {
   /// The campaigns each secteur holds.
   final campaigns = <SectorId, List<CampaignRecord>>{};
 
+  /// What [factsOf] answers for each (secteur, year); no tournée and not
+  /// ended otherwise.
+  final facts = <(SectorId, CampaignYear), CampaignFacts>{};
+
   /// The steps that fail, by their line in [steps]
   /// (`'switchTo t49 2027'`).
   final failures = <String, CampaignFailure>{};
 
   /// Every step asked, in order: `end t49 2026 by sam`, `reopen t49 2026`,
-  /// `streetsOf t49 2026`, `writeCopies t49 2026→2027`, `switchTo t49
-  /// 2027`, `campaignsOf t49`, `delete t49 [2024, 2025]`.
+  /// `factsOf t49 2026`, `streetsOf t49 2026`, `writeCopies t49
+  /// 2026→2027`, `switchTo t49 2027`, `campaignsOf t49`, `delete t49
+  /// [2024, 2025]`.
   final steps = <String>[];
 
   /// The streets each `writeCopies` wrote, by (secteur, year).
@@ -49,6 +54,15 @@ final class FakeCampaignStore implements CampaignStore {
     SectorId sector,
     CampaignYear year,
   ) async => _answer('reopen ${sector.value} ${year.value}', () {});
+
+  @override
+  Future<Result<CampaignFacts, CampaignFailure>> factsOf(
+    SectorId sector,
+    CampaignYear year,
+  ) async => _answer(
+    'factsOf ${sector.value} ${year.value}',
+    () => facts[(sector, year)] ?? const CampaignFacts(validatedRounds: 0),
+  );
 
   @override
   Future<Result<List<Street>, CampaignFailure>> streetsOf(

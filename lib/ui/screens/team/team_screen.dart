@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tournee_calendriers/presentation/campaign/street_setup_open.dart';
 import 'package:tournee_calendriers/presentation/collecte/collecte_notifier.dart';
 import 'package:tournee_calendriers/presentation/collecte/collecte_view.dart';
 import 'package:tournee_calendriers/presentation/corbeille/corbeille_notifier.dart';
@@ -632,15 +633,18 @@ final class _Streets extends ConsumerWidget {
           ),
           child: Column(
             children: [
-              _LinkTile(
-                key: const Key('team.addStreets'),
-                icon: Icons.add,
-                title: l10n.addStreetsTitle,
-                subtitle: l10n.teamAddStreetsHint,
-                // `push`: « Ajouter des rues » stacks on Secteur, so its ✕
-                // and the back gesture come back here.
-                onTap: () => context.push(AppRoutes.addStreets),
-              ),
+              // Once the year is ended, only an admin with « Rues » adds
+              // streets (PLAN §5.22): hidden for the others.
+              if (ref.watch(canChangeStreetSetupProvider))
+                _LinkTile(
+                  key: const Key('team.addStreets'),
+                  icon: Icons.add,
+                  title: l10n.addStreetsTitle,
+                  subtitle: l10n.teamAddStreetsHint,
+                  // `push`: « Ajouter des rues » stacks on Secteur, so its
+                  // ✕ and the back gesture come back here.
+                  onTap: () => context.push(AppRoutes.addStreets),
+                ),
               _LinkTile(
                 key: const Key('team.corbeille'),
                 icon: Icons.delete_outline,

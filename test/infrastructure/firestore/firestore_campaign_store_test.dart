@@ -9,6 +9,7 @@ import 'package:mock_exceptions/mock_exceptions.dart';
 import 'package:tournee_calendriers/application/ports/campaign_store.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_retention.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/member_name.dart';
 import 'package:tournee_calendriers/domain/shared/change_stamp.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -409,6 +410,76 @@ void main() {
     test('should read any other failure as none the user can act on', () {
       expect(campaignFailureOf(firestoreError('internal')), isNull);
     });
+  });
+
+  group('factsOf', () {
+    const campaign2026Path = 'sectors/t49/campaigns/2026';
+
+    Future<void> endedBy(String uid) => db.doc(campaign2026Path).update({
+      'endedAt': Timestamp.fromDate(DateTime.utc(2027, 1, 15, 9)),
+      'endedBy': uid,
+    });
+
+    test('should count the validated tournées of the year, and no end while '
+        'it runs', () async {
+      await db.doc('$campaign2026Path/rounds/r1').set({'free': 1});
+      await db.doc('$campaign2026Path/rounds/r2').set({'free': 0});
+      await db.doc('sectors/t49/campaigns/2025/rounds/r3').set({'free': 2});
+
+      expect(
+        valueOf(await store.factsOf(sectorId, campaign2026)),
+        const CampaignFacts(validatedRounds: 2),
+      );
+    });
+
+    test('should name who ended it by their admin name, and tell '
+        'when', () async {
+      await endedBy('uid-sam');
+      await db.doc('admins/uid-sam').set({'name': 'Sam'});
+      await db.doc('sectors/t49/members/uid-sam').set({'displayName': 'Sami'});
+
+      expect(
+        valueOf(await store.factsOf(sectorId, campaign2026)),
+        CampaignFacts(
+          validatedRounds: 0,
+          end: CampaignEnd(
+            at: DateTime.utc(2027, 1, 15, 9),
+            by: valueOf(MemberName.create('Sam')),
+          ),
+        ),
+      );
+    });
+
+    test('should name who ended it by their name in the secteur when their '
+        'admin document has none', () async {
+      await endedBy('uid-manu');
+      await db.doc('admins/uid-manu').set({
+        'global': ['admins'],
+      });
+      await db.doc('sectors/t49/members/uid-manu').set({'displayName': 'Manu'});
+
+      final end = valueOf(await store.factsOf(sectorId, campaign2026)).end!;
+
+      expect(end.by, valueOf(MemberName.create('Manu')));
+    });
+
+    test('should name nobody when neither document names them', () async {
+      await endedBy('uid-gone');
+
+      final end = valueOf(await store.factsOf(sectorId, campaign2026)).end!;
+
+      expect(end.at, DateTime.utc(2027, 1, 15, 9));
+      expect(end.by, isNull);
+    });
+
+    for (final (code, failure) in answers) {
+      test('should fail with ${failure.name} when the server answers '
+          '$code', () async {
+        failing(db.doc(campaign2026Path), code);
+
+        expect(failureOf(await store.factsOf(sectorId, campaign2026)), failure);
+      });
+    }
   });
 
   group('campaignsOf', () {

@@ -217,4 +217,105 @@ void main() {
       );
     });
   });
+
+  group('centreSeasonOf', () {
+    test('should run the year while a secteur has not ended it', () {
+      expect(
+        centreSeasonOf([_ended(2026), _running(2026)]),
+        CentreYearRunning(_year(2026)),
+      );
+      expect(
+        centreSeasonOf([_running(2026), _running(2026)]),
+        CentreYearRunning(_year(2026)),
+      );
+    });
+
+    test('should end the year once every secteur has, leading to the next '
+        'one and reopenable', () {
+      expect(
+        centreSeasonOf([_ended(2026), _ended(2026)]),
+        CentreYearEnded(_year(2026), next: _year(2027), mayReopen: true),
+      );
+    });
+
+    test('should show a start cut off midway as the earliest year ended, '
+        'leading to the latest, no longer reopenable', () {
+      expect(
+        centreSeasonOf([_running(2027), _ended(2026), _ended(2026)]),
+        CentreYearEnded(_year(2026), next: _year(2027), mayReopen: false),
+      );
+    });
+
+    test('should lead to the latest year whatever the order', () {
+      expect(
+        centreSeasonOf([_ended(2025), _running(2027), _ended(2026)]),
+        CentreYearEnded(_year(2025), next: _year(2027), mayReopen: false),
+      );
+    });
+
+    test('should lead to no next year after the last one the app takes', () {
+      expect(
+        centreSeasonOf([_ended(CampaignYear.last)]),
+        CentreYearEnded(_year(CampaignYear.last), next: null, mayReopen: true),
+      );
+    });
+
+    test('should have no season without secteur', () {
+      expect(centreSeasonOf(const []), isNull);
+    });
+
+    test('should give the year each season shows', () {
+      expect(CentreYearRunning(_year(2026)).year, _year(2026));
+      final ended = CentreYearEnded(
+        _year(2026),
+        next: _year(2027),
+        mayReopen: true,
+      );
+      expect(ended.year, _year(2026));
+      expect(ended.next, _year(2027));
+      expect(ended.mayReopen, isTrue);
+    });
+
+    test('should equal another season of the same values only', () {
+      final running = CentreYearRunning(_year(2026));
+      expect(running, CentreYearRunning(_year(2026)));
+      expect(running.hashCode, CentreYearRunning(_year(2026)).hashCode);
+      expect(running, isNot(CentreYearRunning(_year(2027))));
+
+      CentreYearEnded ended({
+        int year = 2026,
+        int? next = 2027,
+        bool reopen = true,
+      }) => CentreYearEnded(
+        _year(year),
+        next: next == null ? null : _year(next),
+        mayReopen: reopen,
+      );
+      expect(ended(), ended());
+      expect(ended().hashCode, ended().hashCode);
+      expect(ended(), isNot(ended(year: 2025)));
+      expect(ended(), isNot(ended(next: 2028)));
+      expect(ended(), isNot(ended(reopen: false)));
+      expect(ended(), isNot(running));
+    });
+
+    test('should tell its years', () {
+      expect(
+        CentreYearRunning(_year(2026)).toString(),
+        'CentreYearRunning(2026)',
+      );
+      expect(
+        CentreYearEnded(
+          _year(2026),
+          next: _year(2027),
+          mayReopen: true,
+        ).toString(),
+        'CentreYearEnded(2026 → 2027, may reopen)',
+      );
+      expect(
+        CentreYearEnded(_year(2026), next: null, mayReopen: false).toString(),
+        'CentreYearEnded(2026 → null)',
+      );
+    });
+  });
 }

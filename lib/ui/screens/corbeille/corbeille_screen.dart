@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tournee_calendriers/domain/street/corbeille.dart';
+import 'package:tournee_calendriers/presentation/campaign/street_setup_open.dart';
 import 'package:tournee_calendriers/presentation/corbeille/corbeille_notifier.dart';
 import 'package:tournee_calendriers/presentation/corbeille/corbeille_state.dart';
 import 'package:tournee_calendriers/ui/components/app_buttons.dart';
@@ -24,6 +25,9 @@ final class CorbeilleScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final colors = AppColors.of(context);
     final state = ref.watch(corbeilleProvider);
+    // Restoring is changing the setup: hidden once the year is ended for
+    // all but an admin with « Rues » (PLAN §5.22).
+    final mayRestore = ref.watch(canChangeStreetSetupProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.screenTrash), titleSpacing: 4),
       body: SafeArea(
@@ -60,9 +64,13 @@ final class CorbeilleScreen extends ConsumerWidget {
                       _CorbeilleTile(
                         key: ValueKey('corbeille.${_keyOf(row.item)}'),
                         row: row,
-                        onRestore: () => unawaited(
-                          ref.read(corbeilleProvider.notifier).restore(row),
-                        ),
+                        onRestore: mayRestore
+                            ? () => unawaited(
+                                ref
+                                    .read(corbeilleProvider.notifier)
+                                    .restore(row),
+                              )
+                            : null,
                       ),
                   ],
                 ),
@@ -82,12 +90,12 @@ final class CorbeilleScreen extends ConsumerWidget {
 }
 
 /// « Rue Gambetta » over « 22 numéros · supprimée par Paul · hier », and
-/// « Restaurer ».
+/// « Restaurer » unless [onRestore] is null.
 final class _CorbeilleTile extends StatelessWidget {
   const _CorbeilleTile({super.key, required this.row, required this.onRestore});
 
   final CorbeilleRow row;
-  final VoidCallback onRestore;
+  final VoidCallback? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -142,13 +150,14 @@ final class _CorbeilleTile extends StatelessWidget {
               ],
             ),
           ),
-          PillButton(
-            key: const Key('corbeille.restore'),
-            label: l10n.corbeilleRestore,
-            semanticsLabel: l10n.corbeilleRestoreSemantics(title),
-            strong: true,
-            onPressed: onRestore,
-          ),
+          if (onRestore case final onRestore?)
+            PillButton(
+              key: const Key('corbeille.restore'),
+              label: l10n.corbeilleRestore,
+              semanticsLabel: l10n.corbeilleRestoreSemantics(title),
+              strong: true,
+              onPressed: onRestore,
+            ),
         ],
       ),
     );

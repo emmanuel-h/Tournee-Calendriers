@@ -6,10 +6,13 @@
 //                                     endedAt: time, endedBy: uid }  ← once ended
 //       streets/{streetId}          ← each street's copy (street_document_mapper)
 //   joinCodes/{code}                { …, campaign: 2027 }          ← switched too
-import 'package:cloud_firestore/cloud_firestore.dart' show FieldValue;
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FieldValue, Timestamp;
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/member_name.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/mappers/stored_values.dart';
 
 /// The document `campaigns/{year}` of a campaign copied from [from].
 ///
@@ -70,3 +73,31 @@ Map<String, Object?> campaignReopenFields() => {
 /// Whether the campaign stored as [data] is ended: it holds the time of
 /// its end. A campaign written before #176 never is.
 bool isCampaignEndedIn(Map<String, Object?> data) => data['endedAt'] != null;
+
+/// Who ended the campaign stored as [data] and when (`endedBy`,
+/// `endedAt`); null while it is not ended, or when either is missing or
+/// unreadable.
+({MemberId by, DateTime at})? campaignEndIn(Map<String, Object?>? data) =>
+    switch (data) {
+      {'endedAt': final Timestamp at, 'endedBy': final String by} => (
+        by: MemberId(by),
+        at: timeFrom(at),
+      ),
+      _ => null,
+    };
+
+/// The name to show for who ended a campaign: [admin]'s `name` (their
+/// `admins/{uid}` document), else [member]'s `displayName` (their member
+/// document in the secteur); null when neither holds a name the app takes.
+MemberName? enderNameFrom({
+  Map<String, Object?>? admin,
+  Map<String, Object?>? member,
+}) => _nameIn(admin?['name']) ?? _nameIn(member?['displayName']);
+
+MemberName? _nameIn(Object? stored) => switch (stored) {
+  final String text => switch (MemberName.create(text)) {
+    Ok(:final value) => value,
+    Err() => null,
+  },
+  _ => null,
+};

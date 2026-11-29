@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tournee_calendriers/presentation/campaign/open_campaign_ended.dart';
 import 'package:tournee_calendriers/presentation/round/round_notifier.dart';
 import 'package:tournee_calendriers/presentation/round/round_view.dart';
 
@@ -24,6 +25,11 @@ enum MarkingAccess {
   /// maisons. », with no action.
   membersOnly,
 
+  /// The centre de secours ended the year (PLAN §5.22): no house is marked
+  /// any more, tournée or not (the rules refuse it). « Campagne 2026
+  /// terminée : les maisons ne peuvent plus être marquées. »
+  campaignEnded,
+
   /// The phone's tournée is still being read (a moment, at most): a tap
   /// does nothing rather than say something wrong.
   notYetKnown;
@@ -38,11 +44,15 @@ enum MarkingAccess {
 }
 
 /// What a tap on a house or a door may do now, following the tournée of
-/// the open secteur.
+/// the open secteur and whether its year is ended.
 ///
 /// A plain `Provider` derived from `roundProvider`: it is computed again
 /// whenever the tournée's view changes (every 30 s, for « depuis »), but the
 /// screens watching it are only rebuilt when the answer itself changes.
-final markingAccessProvider = Provider.autoDispose<MarkingAccess>(
-  (ref) => MarkingAccess.of(ref.watch(roundProvider)),
-);
+final markingAccessProvider = Provider.autoDispose<MarkingAccess>((ref) {
+  final round = ref.watch(roundProvider);
+  if (ref.watch(openCampaignEndedProvider).value ?? false) {
+    return MarkingAccess.campaignEnded;
+  }
+  return MarkingAccess.of(round);
+});

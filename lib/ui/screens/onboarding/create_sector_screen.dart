@@ -31,7 +31,12 @@ import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 /// QR code to show the team on the same screen, and « Continuer » to the
 /// start screen, where the new secteur is open.
 final class CreateSectorScreen extends ConsumerStatefulWidget {
-  const CreateSectorScreen({super.key});
+  const CreateSectorScreen({super.key, this.centre});
+
+  /// The centre picked from the start: the one whose CS page opened the
+  /// screen (« + Nouveau secteur », PLAN §5.22), its year read as for any
+  /// centre picked. Null from « Bienvenue » and « Mes secteurs ».
+  final RescueCentre? centre;
 
   @override
   ConsumerState<CreateSectorScreen> createState() => _CreateSectorScreenState();
@@ -44,6 +49,18 @@ final class _CreateSectorScreenState extends ConsumerState<CreateSectorScreen> {
     text: ref.read(newSectorProvider).initialYear,
   );
   final _numberFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.centre case final centre?) {
+      // After the first frame: a provider may not change while the
+      // widgets are being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(newSectorProvider.notifier).chooseCentre(centre);
+      });
+    }
+  }
 
   @override
   void dispose() {

@@ -394,6 +394,12 @@ abstract final class AppSizes {
   /// The corners of the « Bilan »'s figures.
   static const roundCardRadius = 16.0;
 
+  /// The CAMPAGNE card of the CS page and the « Campagne 2026 terminée »
+  /// card of Accueil (PLAN §5.22): their corners, and the grey square of
+  /// « ■ Terminée » (the green dot of « ● En cours » is [roundDot]).
+  static const campaignCardRadius = 16.0;
+  static const campaignEndedGlyph = 14.0;
+
   /// The « En tournée » band (PLAN §5.14): its Accent edge on the left, the
   /// room between the edge and the words, and the sides of « ■ Terminer ».
   static const roundBandEdge = 6.0;

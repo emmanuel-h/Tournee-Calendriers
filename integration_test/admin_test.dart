@@ -1,4 +1,4 @@
-// Instrumented admin flows (PLAN §5.12, §5.23, §11), run inside the real app
+// Instrumented admin flows (PLAN §5.12, §5.22, §5.23, §11), run inside the real app
 // on the
 // Android emulator against the LOCAL Firebase emulators (Auth + Firestore with
 // the real `firebase/firestore.rules`), never the real project:
@@ -129,6 +129,11 @@ Future<void> _seedSector12() async {
     'acceptedBy': _text('uidLea'),
     'acceptedAt': _time(at),
   });
+  // Its year, as « Nouveau secteur » writes it: what « Terminer » ends.
+  await _put('sectors/$id/campaigns/2026', {
+    'startedAt': _time(at),
+    'previousYear': {'nullValue': null},
+  });
   await _put('rescueCentres/villefranche', {'name': _text('CS Villefranche')});
   await _put('sectorKeys/villefranche_12', {'sectorId': _text(id)});
   await _put('joinCodes/K7P2QX', {
@@ -204,9 +209,10 @@ void main() {
 
   testWidgets(
     'should let an admin of the CS create a secteur in it, visit and join '
-    'another one; give the super admin no power over secteurs, but let them '
-    'add an admin and remove them, and create a new CS with its first '
-    'secteur; and offer nothing once admins/{uid} is removed',
+    'another one, end the CS\'s year and start the next; give the super '
+    'admin no power over secteurs, but let them add an admin and remove '
+    'them, and create a new CS with its first secteur; and offer nothing '
+    'once admins/{uid} is removed',
     (tester) async {
       final storage = await Directory.systemTemp.createTemp('admin_flow');
       addTearDown(() => storage.delete(recursive: true));
@@ -304,6 +310,43 @@ void main() {
       await _waitFor(tester, find.byKey(const Key('home.adminBanner')));
       await _tap(tester, const Key('home.adminJoin'));
       expect(find.byKey(const Key('home.adminBanner')), findsNothing);
+
+      // The CS page (#40, PLAN §5.22), from the header of the CS
+      // Villefranche: « Terminer 2026 », confirmed, ends the year of the
+      // 49 and the 12 through the real rules; « Par Sam, le … ».
+      Future<void> openCentre() async {
+        await _tap(tester, const Key('home.sector'));
+        await _tap(tester, const Key('team.changeSector'));
+        await _tap(tester, const Key('mySectors.all'));
+        await _tap(tester, const ValueKey('allSectors.centre.villefranche'));
+      }
+
+      await openCentre();
+      await _waitFor(tester, find.text('Terminer 2026'));
+      expect(find.text('Centre de secours · 2 secteurs'), findsOneWidget);
+      await _tap(tester, const Key('centre.end'));
+      await _tap(tester, const ValueKey('centre.confirmEnd.ok'));
+      await _waitFor(tester, find.text('Démarrer 2027'));
+      expect(find.textContaining('Par Sam, le '), findsOneWidget);
+      expect(find.text('Rouvrir 2026'), findsOneWidget);
+
+      // The 12's Accueil: « Campagne 2026 terminée », no tournée to start.
+      await _tap(tester, const ValueKey('centre.sector.e2eSector12'));
+      await _waitFor(tester, find.byKey(const Key('home.campaignEnded')));
+      expect(find.byKey(const Key('round.start')), findsNothing);
+
+      // « Démarrer 2027 », confirmed: both secteurs move to 2027, and the
+      // phone follows the open one, saying so once.
+      await openCentre();
+      await _tap(tester, const Key('centre.start'));
+      await _tap(tester, const ValueKey('centre.confirmStart.ok'));
+      await _waitFor(tester, find.text('La campagne 2027 a commencé.'));
+      await _waitFor(tester, find.text('Terminer 2027'));
+      await _tap(tester, const ValueKey('centre.sector.e2eSector12'));
+      await _waitFor(tester, find.text('Secteur 12 · 2027'));
+      expect(find.byKey(const Key('home.campaignEnded')), findsNothing);
+      // The snackbar would cover the buttons tapped next (« Enregistrer »).
+      await _waitGone(tester, find.text('La campagne 2027 a commencé.'));
 
       // Paramètres says « Administrateur » under the identifier.
       await _tap(tester, const Key('home.settings'));

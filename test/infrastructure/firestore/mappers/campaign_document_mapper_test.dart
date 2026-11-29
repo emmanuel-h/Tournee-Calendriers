@@ -1,9 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tournee_calendriers/domain/sector/member_name.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/campaign_document_mapper.dart';
 
 import '../../../domain/sector/my_sectors_fixtures.dart';
 import '../../../domain/sector/sector_fixtures.dart' show campaign2026, samId;
+import '../../../support/results.dart';
 
 void main() {
   group('nextCampaignDocument', () {
@@ -85,6 +87,61 @@ void main() {
         isFalse,
       );
       expect(isCampaignEndedIn({'endedAt': null}), isFalse);
+    });
+  });
+
+  group('campaignEndIn', () {
+    test('should read who ended the campaign and when', () {
+      final end = campaignEndIn({
+        'previousYear': 2025,
+        'endedAt': Timestamp.fromDate(DateTime.utc(2027, 1, 15, 9)),
+        'endedBy': 'uid-sam',
+      })!;
+
+      expect(end.by, samId);
+      expect(end.at, DateTime.utc(2027, 1, 15, 9));
+    });
+
+    test('should read no end of a campaign running, or missing either '
+        'mark', () {
+      expect(campaignEndIn(null), isNull);
+      expect(campaignEndIn({'previousYear': 2025}), isNull);
+      expect(campaignEndIn({'endedAt': Timestamp(2, 0)}), isNull);
+      expect(campaignEndIn({'endedBy': 'uid-sam'}), isNull);
+      expect(
+        campaignEndIn({'endedAt': 'yesterday', 'endedBy': 'uid-sam'}),
+        isNull,
+      );
+    });
+  });
+
+  group('enderNameFrom', () {
+    final lea = valueOf(MemberName.create('Léa'));
+
+    test('should take the admin\'s name first', () {
+      expect(
+        enderNameFrom(admin: {'name': 'Léa'}, member: {'displayName': 'Paul'}),
+        lea,
+      );
+    });
+
+    test('should take the name in the secteur when the admin has none the '
+        'app takes', () {
+      expect(enderNameFrom(member: {'displayName': 'Léa'}), lea);
+      expect(
+        enderNameFrom(admin: {'name': '   '}, member: {'displayName': 'Léa'}),
+        lea,
+      );
+      expect(
+        enderNameFrom(admin: {'name': 3}, member: {'displayName': 'Léa'}),
+        lea,
+      );
+    });
+
+    test('should name nobody when neither holds a name', () {
+      expect(enderNameFrom(), isNull);
+      expect(enderNameFrom(admin: const {}, member: const {}), isNull);
+      expect(enderNameFrom(member: {'displayName': ''}), isNull);
     });
   });
 }

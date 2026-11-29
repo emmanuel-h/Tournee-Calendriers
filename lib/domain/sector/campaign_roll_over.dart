@@ -158,3 +158,105 @@ CentreReopenRefusal? refusalToReopen(
       ? null
       : CentreReopenRefusal.notEnded;
 }
+
+/// Where the year of a centre de secours stands on its page (PLAN §5.22),
+/// from the campaigns of all its secteurs: what the CAMPAGNE card shows
+/// and which of « Terminer », « Démarrer » and « Rouvrir » it offers.
+/// `sealed`: the page handles each case.
+sealed class CentreSeason {
+  const CentreSeason();
+
+  /// The year the card shows (« 2026 »).
+  CampaignYear get year;
+}
+
+/// The year runs (« En cours »): « Terminer 2026 ». Also the year of a
+/// « Terminer » cut off midway, some secteurs ended and others not: it
+/// runs until every one is, and « Terminer » again ends the rest.
+final class CentreYearRunning extends CentreSeason {
+  const CentreYearRunning(this.year);
+
+  @override
+  final CampaignYear year;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreYearRunning && other.year == year;
+
+  @override
+  int get hashCode => Object.hash(CentreYearRunning, year);
+
+  @override
+  String toString() => 'CentreYearRunning(${year.value})';
+}
+
+/// The year is ended (« Terminée »): « Démarrer [next] », and « Rouvrir »
+/// while [mayReopen].
+///
+/// Also a « Démarrer » cut off midway: some secteurs moved to [next]
+/// already, the others still on [year]. « Démarrer [next] » again
+/// finishes it; the year left can no longer be reopened then.
+final class CentreYearEnded extends CentreSeason {
+  const CentreYearEnded(
+    this.year, {
+    required this.next,
+    required this.mayReopen,
+  });
+
+  @override
+  final CampaignYear year;
+
+  /// The year « Démarrer » moves the centre to; null after the last year
+  /// the app takes (`CampaignYear.last`): nothing to start.
+  final CampaignYear? next;
+
+  /// Whether « Rouvrir » may undo the end (`refusalToReopen`): not once
+  /// the next year has started in a secteur.
+  final bool mayReopen;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreYearEnded &&
+      other.year == year &&
+      other.next == next &&
+      other.mayReopen == mayReopen;
+
+  @override
+  int get hashCode => Object.hash(CentreYearEnded, year, next, mayReopen);
+
+  @override
+  String toString() =>
+      'CentreYearEnded(${year.value} → ${next?.value}'
+      '${mayReopen ? ', may reopen' : ''})';
+}
+
+/// The season of the centre de secours whose secteurs work on [secteurs]
+/// (PLAN §5.22), or null when it has no secteur (nothing to end or start).
+///
+/// All on one year: it runs until every secteur has it ended, then it is
+/// ended, « Démarrer » leading to the year after. Secteurs on different
+/// years are a « Démarrer » cut off midway (the only way they part): the
+/// earliest year shows as ended, « Démarrer » leading to the latest one,
+/// which finishes it; whatever else is wrong, `refusalToStart` tells when
+/// « Démarrer » is tapped.
+CentreSeason? centreSeasonOf(Iterable<CampaignState> secteurs) {
+  final states = secteurs.toList();
+  if (states.isEmpty) return null;
+  final years = [for (final state in states) state.year]
+    ..sort((a, b) => a.value.compareTo(b.value));
+  final (earliest, latest) = (years.first, years.last);
+  if (earliest != latest) {
+    return CentreYearEnded(earliest, next: latest, mayReopen: false);
+  }
+  if (!states.every((state) => state.isEnded)) {
+    return CentreYearRunning(earliest);
+  }
+  return CentreYearEnded(
+    earliest,
+    next: switch (earliest.next) {
+      Ok(:final value) => value,
+      Err() => null,
+    },
+    mayReopen: refusalToReopen(states, earliest) == null,
+  );
+}

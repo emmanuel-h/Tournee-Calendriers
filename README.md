@@ -91,6 +91,16 @@ Start screen:
   gives no power over a secteur.
   Paramètres shows « Identifiant de l'appareil », with « Administrateur » or « Super
   administrateur » under it on that phone only.
+- The CS page (« Gérer le CS › » on each centre's header in « Tous les secteurs », « CS
+  VILLEFRANCHE · 2026 »; needs the network): the year of every secteur of the centre at once.
+  « Terminer 2026 » (confirmed) freezes marks, tournées and dons; « Par Léa, le 15 janv. »,
+  then « Démarrer 2027 » (confirmed: what is carried over, what starts again) copies the setup
+  into the next year, and « Rouvrir 2026 » undoes the end until then (all three with
+  « Campagne »). Its secteurs with their members and streets, and « + Nouveau secteur » (with
+  « Secteurs ») with the centre picked. Once the year is ended, Accueil says « Campagne 2026
+  terminée » with no « Commencer une tournée », no house can be marked, and only an admin with
+  « Rues » still sees ✏, « + Ajouter des rues », « Gérer l'immeuble » and « Restaurer »; each
+  phone says « La campagne 2027 a commencé. » once it follows the new year.
 - Corbeille (from Secteur): the deleted streets and numbers, who deleted them and when, and
   « Restaurer », which brings them back with their marks. What stayed there more than 30 days
   is deleted for good by the first member's app that starts (no server).

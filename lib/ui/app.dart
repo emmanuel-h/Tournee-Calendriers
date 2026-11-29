@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/come_back/reminder.dart';
 import 'package:tournee_calendriers/domain/sector/sector_loss.dart';
+import 'package:tournee_calendriers/presentation/campaign/campaign_started.dart';
 import 'package:tournee_calendriers/presentation/corbeille/corbeille_purge.dart';
 import 'package:tournee_calendriers/presentation/launch/launch_place.dart';
 import 'package:tournee_calendriers/presentation/my_sectors/sector_loss_notice.dart';
@@ -112,6 +113,17 @@ final class _TourneeAppState extends ConsumerState<TourneeApp> {
     if (notice.wasOpen) router.go(AppRoutes.home);
   }
 
+  /// « La campagne 2027 a commencé. » over the screen shown. Nothing is
+  /// shown before the app has its first screen.
+  void _tellNewYear(int year) {
+    final messenger = _messengerKey.currentState;
+    if (messenger == null) return;
+    showMessageSnackBar(
+      messenger,
+      message: AppLocalizations.of(messenger.context).campaignStarted(year),
+    );
+  }
+
   /// « Les tournées gardées sur ce téléphone n'ont pas pu être relues :
   /// leurs dons sont perdus. », once, over the first screen.
   void _tellUnreadable() {
@@ -156,6 +168,11 @@ final class _TourneeAppState extends ConsumerState<TourneeApp> {
     // the app; listening also starts following the member's secteurs.
     ref.listen(sectorLossProvider, (_, notice) {
       if (notice != null) _tell(notice);
+    });
+    // « La campagne 2027 a commencé. », once, when the phone follows the
+    // open secteur to a new year (PLAN §5.10).
+    ref.listen(campaignStartedProvider, (_, notice) {
+      if (notice != null) _tellNewYear(notice.year);
     });
     // `select`: the app redraws when the theme changes, not when the name
     // does.

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
 import 'package:tournee_calendriers/domain/sector/permission.dart';
+import 'package:tournee_calendriers/domain/sector/sector_summary.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
@@ -81,6 +82,67 @@ void main() {
     directory.hearCampaignEnded(sector49.id, campaign2026, ended);
     await pumpEventQueue();
   }
+
+  group('canChangeStreetSetupProvider', () {
+    /// A phone with [open] as the secteur shown.
+    ProviderContainer phoneWith(SectorSummary open) {
+      final container = ProviderContainer(
+        overrides: [
+          sectorDirectoryProvider.overrideWithValue(directory),
+          adminStatusProvider.overrideWithValue(admins),
+          mySectorsStoreProvider.overrideWithValue(
+            FakeMySectorsStore(
+              valueOf(MySectors.none.remember(open).open(open.id)),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(adminProvider, (_, _) {});
+      container.listen(canChangeStreetSetupProvider, (_, _) {});
+      return container;
+    }
+
+    test('should offer the setup to a member while the year runs', () async {
+      final container = phoneWith(sector49);
+      await pumpEventQueue();
+      await hearEnded(false);
+
+      expect(container.read(canChangeStreetSetupProvider), isTrue);
+    });
+
+    test('should hide the setup from a member once the year is '
+        'ended', () async {
+      final container = phoneWith(sector49);
+      await pumpEventQueue();
+      await hearEnded(true);
+
+      expect(container.read(canChangeStreetSetupProvider), isFalse);
+    });
+
+    test('should offer the setup to a member holding « Rues » once the year '
+        'is ended', () async {
+      admins = FakeAdminStatus(
+        phoneGrants: grantsInVillefranche({Permission.streets}),
+      );
+      final container = phoneWith(sector49);
+      await pumpEventQueue();
+      await hearEnded(true);
+
+      expect(container.read(canChangeStreetSetupProvider), isTrue);
+    });
+
+    test('should hide the setup from a visitor without « Rues », the year '
+        'running', () async {
+      admins = FakeAdminStatus(
+        phoneGrants: grantsInVillefranche({Permission.teams}),
+      );
+      final container = phoneWith(sector12Visited);
+      await pumpEventQueue();
+
+      expect(container.read(canChangeStreetSetupProvider), isFalse);
+    });
+  });
 
   group('streetSetupOpenProvider', () {
     test('should be open while the end of the year is not known', () {

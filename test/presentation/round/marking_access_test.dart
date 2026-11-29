@@ -10,10 +10,12 @@ import 'package:tournee_calendriers/presentation/round/round_view.dart';
 
 import '../../domain/round/round_fixtures.dart';
 import '../../domain/sector/my_sectors_fixtures.dart';
+import '../../domain/sector/sector_fixtures.dart' show campaign2026;
 import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_open_round_store.dart';
 import '../../support/fakes/fake_ports.dart';
 import '../../support/fakes/fake_round_ledger.dart';
+import '../../support/fakes/fake_sector_directory.dart';
 import '../../support/fakes/fake_sector_repository.dart';
 import '../../support/fakes/fake_street_repository.dart';
 import '../../support/results.dart';
@@ -59,11 +61,14 @@ void main() {
 
   group('markingAccessProvider', () {
     late ProviderContainer container;
+    late FakeSectorDirectory directory;
 
     /// A phone where [open] is the secteur shown, no tournée on.
     void phoneWith(SectorSummary open) {
+      directory = FakeSectorDirectory();
       container = ProviderContainer(
         overrides: [
+          sectorDirectoryProvider.overrideWithValue(directory),
           openRoundStoreProvider.overrideWithValue(FakeOpenRoundStore()),
           roundLedgerProvider.overrideWithValue(FakeRoundLedger()),
           clockProvider.overrideWithValue(FakeClock(startedAt)),
@@ -101,6 +106,41 @@ void main() {
       phoneWith(sector12Visited);
 
       expect(await settled(), MarkingAccess.membersOnly);
+    });
+
+    test('should close marking once the year is ended, and offer no '
+        'tournée', () async {
+      phoneWith(sector49);
+      await settled();
+
+      directory.hearCampaignEnded(sector49.id, campaign2026, true);
+
+      expect(await settled(), MarkingAccess.campaignEnded);
+      expect(container.read(roundProvider), const RoundOff(canStart: false));
+    });
+
+    test('should close marking during a tournée too once the year is '
+        'ended', () async {
+      phoneWith(sector49);
+      await settled();
+      await container.read(roundProvider.notifier).start();
+      expect(await settled(), MarkingAccess.open);
+
+      directory.hearCampaignEnded(sector49.id, campaign2026, true);
+
+      expect(await settled(), MarkingAccess.campaignEnded);
+    });
+
+    test('should offer a tournée again once the year is reopened', () async {
+      phoneWith(sector49);
+      await settled();
+      directory.hearCampaignEnded(sector49.id, campaign2026, true);
+      await settled();
+
+      directory.hearCampaignEnded(sector49.id, campaign2026, false);
+
+      expect(await settled(), MarkingAccess.startRoundFirst);
+      expect(container.read(roundProvider), const RoundOff(canStart: true));
     });
   });
 }

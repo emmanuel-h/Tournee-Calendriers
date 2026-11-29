@@ -120,9 +120,10 @@ void main() {
 
     expect(find.text('Tous les secteurs'), findsOneWidget);
     expect(find.text('Administrateur · 3 secteurs'), findsOneWidget);
-    expect(find.text('CS VILLEFRANCHE'), findsOneWidget);
-    expect(find.text('CS VILLEFRANCHE EST'), findsOneWidget);
-    expect(find.text('CS VILLEFRANCHE NORD'), findsOneWidget);
+    expect(find.text('CS VILLEFRANCHE · 2026'), findsOneWidget);
+    expect(find.text('CS VILLEFRANCHE EST · 2026'), findsOneWidget);
+    expect(find.text('CS VILLEFRANCHE NORD · 2026'), findsOneWidget);
+    expect(find.text('Gérer le CS'), findsNWidgets(3));
     expect(find.text('5 membres · vous en êtes membre'), findsOneWidget);
     expect(find.text('3 membres · 1 demande en attente'), findsOneWidget);
     expect(find.text('Aucun membre'), findsOneWidget);
@@ -159,7 +160,7 @@ void main() {
     await tester.tap(find.byKey(const Key('allSectors.retry')));
     await tester.pumpAndSettle();
 
-    expect(find.text('CS VILLEFRANCHE'), findsOneWidget);
+    expect(find.text('CS VILLEFRANCHE · 2026'), findsOneWidget);
   });
 
   testWidgets('should say the phone is no longer an admin\'s when the server '

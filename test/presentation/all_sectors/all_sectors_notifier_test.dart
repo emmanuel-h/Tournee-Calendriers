@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_roll_over.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
@@ -32,6 +33,7 @@ SectorOverview overview(
   int members = 3,
   int requests = 0,
   bool mine = false,
+  bool ended = false,
 }) => SectorOverview(
   id: SectorId(id),
   number: valueOf(SectorNumber.create(number)),
@@ -40,6 +42,7 @@ SectorOverview overview(
   activeMembers: members,
   pendingRequests: requests,
   callerIsActive: mine,
+  campaignEnded: ended,
 );
 
 /// The phone of an admin with a permission in each station of the tests
@@ -139,6 +142,34 @@ void main() {
     ]);
     expect(state.groups.last.rows.map((row) => row.id.value), ['t12', 't13']);
     expect(state.groups.last.rows.first.waitingRequests, 2);
+  });
+
+  test('should head each centre with its year, ended or not', () async {
+    directory.overviews = [
+      overview('t49', 49),
+      overview('t12', 12, centre: 'CS Villefranche Nord', ended: true),
+      overview('t13', 13, centre: 'CS Villefranche Nord', ended: true),
+    ];
+    final container = open();
+    await pumpEventQueue();
+
+    final groups =
+        (container.read(allSectorsProvider) as AllSectorsShown).groups;
+
+    expect(groups.first.station, csVillefranche);
+    expect(groups.first.year, 2026);
+    expect(groups.first.ended, isFalse);
+    expect(groups.last.centre, 'CS Villefranche Nord');
+    expect(groups.last.year, 2026);
+    expect(groups.last.ended, isTrue);
+    expect(
+      groups.last.season,
+      CentreYearEnded(
+        valueOf(CampaignYear.create(2026)),
+        next: valueOf(CampaignYear.create(2027)),
+        mayReopen: true,
+      ),
+    );
   });
 
   test('should show an empty list when the app has no secteur', () async {
@@ -262,25 +293,30 @@ void main() {
     ]) {
       expect(other, isNot(row()));
     }
-    final group = CentreGroup(centre: 'CS Villefranche', rows: [row()]);
-    expect(group, CentreGroup(centre: 'CS Villefranche', rows: [row()]));
-    expect(
-      group.hashCode,
-      CentreGroup(centre: 'CS Villefranche', rows: [row()]).hashCode,
+    CentreGroup groupOf({
+      String centre = 'CS Villefranche',
+      CentreSeason? season,
+      List<OverviewRow>? rows,
+    }) => CentreGroup(
+      station: valueOf(RescueCentre.create(centre)),
+      season: season ?? CentreYearRunning(valueOf(CampaignYear.create(2026))),
+      rows: rows ?? [row()],
     );
-    expect(group, isNot(CentreGroup(centre: 'CS Anse', rows: [row()])));
-    expect(group, isNot(CentreGroup(centre: 'CS Villefranche', rows: [])));
+    final group = groupOf();
+    expect(group, groupOf());
+    expect(group.hashCode, groupOf().hashCode);
+    expect(group, isNot(groupOf(centre: 'CS Anse')));
+    expect(group, isNot(groupOf(rows: const [])));
     expect(
-      AllSectorsShown([group]),
-      AllSectorsShown([
-        CentreGroup(centre: 'CS Villefranche', rows: [row()]),
-      ]),
+      group,
+      isNot(
+        groupOf(season: CentreYearRunning(valueOf(CampaignYear.create(2027)))),
+      ),
     );
+    expect(AllSectorsShown([group]), AllSectorsShown([groupOf()]));
     expect(
       AllSectorsShown([group]).hashCode,
-      AllSectorsShown([
-        CentreGroup(centre: 'CS Villefranche', rows: [row()]),
-      ]).hashCode,
+      AllSectorsShown([groupOf()]).hashCode,
     );
     expect(AllSectorsShown([group]), isNot(AllSectorsShown(const [])));
     expect(const AllSectorsLoading(), isNot(const AllSectorsOffline()));

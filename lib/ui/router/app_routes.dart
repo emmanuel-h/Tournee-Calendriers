@@ -23,7 +23,9 @@ abstract final class AppRoutes {
   /// « Bienvenue », where a phone the app knows nothing of opens (§5.1).
   static const welcome = '/bienvenue';
 
-  /// « Nouveau secteur » and « Rejoindre un secteur » (§5.2).
+  /// « Nouveau secteur » and « Rejoindre un secteur » (§5.2). « Nouveau
+  /// secteur » takes the centre to pick first (a `RescueCentre`) as
+  /// `extra` when the CS page pushes it (§5.22).
   static const create = '/creer';
   static const join = '/rejoindre';
   static const joinPending = '/rejoindre/attente';
@@ -69,6 +71,10 @@ abstract final class AppRoutes {
   /// « Tous les secteurs », for admins, pushed from « Mes secteurs »
   /// (§5.12).
   static const allSectors = '/tous-les-secteurs';
+
+  /// The CS page (§5.22), pushed by a centre's header of « Tous les
+  /// secteurs » with the centre (a `RescueCentre`) as `extra`.
+  static const centre = '/tous-les-secteurs/centre';
   static const settings = '/parametres';
 
   /// « Confidentialité », pushed from Paramètres.

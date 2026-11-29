@@ -3,13 +3,16 @@ import 'package:tournee_calendriers/application/ports/campaign_store.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/use_cases/campaigns.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_retention.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_roll_over.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/member_name.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/shared/change_stamp.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/setup_tally.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 
@@ -693,6 +696,251 @@ void main() {
     test('should change nothing for a request still pending', () async {
       expect(await FollowCampaign(store)(sector7.id, campaign2027), isNull);
       expect(store.saves, isEmpty);
+    });
+  });
+  group('ReadCentre', () {
+    late FakeSectorDirectory directory;
+    late FakeMemberAccount account;
+    late FakeCampaignStore store;
+    final t49 = SectorId('t49');
+    final t12 = SectorId('t12');
+    final jan10 = DateTime.utc(2027, 1, 10);
+    final jan15 = DateTime.utc(2027, 1, 15);
+    final lea = valueOf(MemberName.create('Léa'));
+    final sam = valueOf(MemberName.create('Sam'));
+
+    setUp(() {
+      directory = FakeSectorDirectory()
+        ..overviews = [
+          _overview('t49', 49, 2026, ended: false),
+          _overview('g3', 3, 2026, centre: _csGleize, ended: false),
+          _overview('t12', 12, 2026, ended: false),
+        ];
+      account = FakeMemberAccount(signedInMember: samId);
+      store = FakeCampaignStore()
+        ..streets[(t49, _year(2026))] = [lilas, _gambetta]
+        ..streets[(t12, _year(2026))] = [lilas]
+        ..facts[(t49, _year(2026))] = const CampaignFacts(validatedRounds: 9)
+        ..facts[(t12, _year(2026))] = const CampaignFacts(validatedRounds: 5);
+    });
+
+    Future<Result<CentreReport, DirectoryFailure>> read() =>
+        ReadCentre(directory, account, store)(csVillefranche);
+
+    test('should list the secteurs of the centre by number, each with its '
+        'streets, as the admin', () async {
+      final report = valueOf(await read());
+
+      expect(report.centre, csVillefranche);
+      expect(report.sectors, [
+        CentreSector(
+          overview: _overview('t12', 12, 2026, ended: false),
+          streets: 1,
+        ),
+        CentreSector(
+          overview: _overview('t49', 49, 2026, ended: false),
+          streets: 1,
+        ),
+      ]);
+      expect(directory.allAsked, [samId]);
+      expect(directory.allCentresAsked, [
+        {csVillefranche.key},
+      ]);
+      expect(
+        store.steps,
+        unorderedEquals([
+          'streetsOf t49 2026',
+          'factsOf t49 2026',
+          'streetsOf t12 2026',
+          'factsOf t12 2026',
+        ]),
+      );
+    });
+
+    test('should add up the validated tournées and the setup of every '
+        'secteur', () async {
+      final report = valueOf(await read());
+
+      expect(report.validatedRounds, 14);
+      expect(
+        report.setup,
+        const SetupTally(streets: 2, numbers: 6, buildings: 2),
+      );
+    });
+
+    test('should tell the year running, with no end', () async {
+      final report = valueOf(await read());
+
+      expect(report.season, CentreYearRunning(_year(2026)));
+      expect(report.end, isNull);
+    });
+
+    test('should tell the year ended, with the latest end', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2026),
+        _overview('t12', 12, 2026),
+      ];
+      store
+        ..facts[(t49, _year(2026))] = CampaignFacts(
+          validatedRounds: 9,
+          end: CampaignEnd(at: jan10, by: lea),
+        )
+        ..facts[(t12, _year(2026))] = CampaignFacts(
+          validatedRounds: 5,
+          end: CampaignEnd(at: jan15, by: sam),
+        );
+
+      final report = valueOf(await read());
+
+      expect(
+        report.season,
+        CentreYearEnded(_year(2026), next: _year(2027), mayReopen: true),
+      );
+      expect(report.end, CampaignEnd(at: jan15, by: sam));
+    });
+
+    test('should keep the end of the year shown only, once a start is cut '
+        'off', () async {
+      directory.overviews = [
+        _overview('t49', 49, 2026),
+        _overview('t12', 12, 2027, ended: false),
+      ];
+      store
+        ..facts[(t49, _year(2026))] = CampaignFacts(
+          validatedRounds: 9,
+          end: CampaignEnd(at: jan10, by: lea),
+        )
+        ..facts[(t12, _year(2027))] = CampaignFacts(
+          validatedRounds: 0,
+          end: CampaignEnd(at: jan15, by: sam),
+        );
+
+      final report = valueOf(await read());
+
+      expect(
+        report.season,
+        CentreYearEnded(_year(2026), next: _year(2027), mayReopen: false),
+      );
+      expect(report.end, CampaignEnd(at: jan10, by: lea));
+      expect(store.steps, contains('factsOf t12 2027'));
+    });
+
+    test('should keep the first of two ends at the same time', () async {
+      directory.overviews = [
+        _overview('t12', 12, 2026),
+        _overview('t49', 49, 2026),
+      ];
+      store
+        ..facts[(t12, _year(2026))] = CampaignFacts(
+          validatedRounds: 0,
+          end: CampaignEnd(at: jan15, by: sam),
+        )
+        ..facts[(t49, _year(2026))] = CampaignFacts(
+          validatedRounds: 0,
+          end: CampaignEnd(at: jan15, by: lea),
+        );
+
+      expect(valueOf(await read()).end, CampaignEnd(at: jan15, by: sam));
+    });
+
+    test('should show a centre without secteur, with no season', () async {
+      directory.overviews = const [];
+
+      final report = valueOf(await read());
+
+      expect(report.sectors, isEmpty);
+      expect(report.season, isNull);
+      expect(report.validatedRounds, 0);
+      expect(report.setup, SetupTally.none);
+      expect(store.steps, isEmpty);
+    });
+
+    test('should fail offline when the phone cannot sign in', () async {
+      account = FakeMemberAccount();
+
+      expect(failureOf(await read()), DirectoryFailure.noNetwork);
+      expect(directory.allAsked, isEmpty);
+    });
+
+    test('should fail as the directory fails', () async {
+      directory.offline = true;
+      expect(failureOf(await read()), DirectoryFailure.noNetwork);
+
+      directory
+        ..offline = false
+        ..notAdmin = true;
+      expect(failureOf(await read()), DirectoryFailure.notAdmin);
+    });
+
+    const failures = [
+      (CampaignFailure.noNetwork, DirectoryFailure.noNetwork),
+      (CampaignFailure.notAdmin, DirectoryFailure.notAdmin),
+    ];
+    for (final step in ['streetsOf t12 2026', 'factsOf t12 2026']) {
+      for (final (failure, told) in failures) {
+        test('should fail with ${told.name} when « $step » fails with '
+            '${failure.name}', () async {
+          store.failures[step] = failure;
+
+          expect(failureOf(await read()), told);
+        });
+      }
+    }
+
+    test('should equal a report of the same values only', () {
+      CentreReport report({int rounds = 14, CampaignEnd? end}) => CentreReport(
+        centre: csVillefranche,
+        sectors: [
+          CentreSector(overview: _overview('t49', 49, 2026), streets: 3),
+        ],
+        season: CentreYearRunning(_year(2026)),
+        validatedRounds: rounds,
+        setup: const SetupTally(streets: 3, numbers: 9, buildings: 1),
+        end: end,
+      );
+
+      expect(report(), report());
+      expect(report().hashCode, report().hashCode);
+      expect(report(), isNot(report(rounds: 13)));
+      expect(report(), isNot(report(end: CampaignEnd(at: jan15))));
+      expect(
+        report(),
+        isNot(
+          CentreReport(
+            centre: csVillefranche,
+            sectors: const [],
+            season: CentreYearRunning(_year(2026)),
+            validatedRounds: 14,
+            setup: const SetupTally(streets: 3, numbers: 9, buildings: 1),
+          ),
+        ),
+      );
+      expect(report().toString(), startsWith('CentreReport(CS Villefranche, '));
+    });
+
+    test('should equal a secteur of the same values only', () {
+      final sector = CentreSector(
+        overview: _overview('t49', 49, 2026),
+        streets: 3,
+      );
+
+      expect(
+        sector,
+        CentreSector(overview: _overview('t49', 49, 2026), streets: 3),
+      );
+      expect(
+        sector.hashCode,
+        CentreSector(overview: _overview('t49', 49, 2026), streets: 3).hashCode,
+      );
+      expect(
+        sector,
+        isNot(CentreSector(overview: _overview('t49', 49, 2026), streets: 2)),
+      );
+      expect(
+        sector,
+        isNot(CentreSector(overview: _overview('t12', 12, 2026), streets: 3)),
+      );
+      expect(sector.toString(), endsWith(', 3 streets)'));
     });
   });
 }

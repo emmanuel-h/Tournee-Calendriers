@@ -1,4 +1,6 @@
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/domain/sector/campaign_roll_over.dart';
+import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/same_items.dart';
 
@@ -33,7 +35,9 @@ final class AllSectorsShown extends AllSectorsState {
   /// [overviews] grouped by station (the same station however written:
   /// `RescueCentreKey`), the stations in the order of their key (the name
   /// without « CS » / « CIS », French order), the secteurs by number then
-  /// year. A group is named as its first secteur names it.
+  /// year. A group is named as its first secteur names it, and shows the
+  /// year of its secteurs (`centreSeasonOf`): « CS VILLEFRANCHE · 2026 »,
+  /// « · TERMINÉE » once ended (PLAN §5.22).
   factory AllSectorsShown.of(List<SectorOverview> overviews) {
     final sorted = [...overviews]
       ..sort((a, b) {
@@ -51,7 +55,11 @@ final class AllSectorsShown extends AllSectorsState {
     return AllSectorsShown([
       for (final station in stations)
         CentreGroup(
-          centre: byStation[station]!.first.centre.name,
+          station: byStation[station]!.first.centre,
+          // Never null: a group holds at least one secteur.
+          season: centreSeasonOf([
+            for (final overview in byStation[station]!) overview.campaignState,
+          ])!,
           rows: [
             for (final overview in byStation[station]!)
               OverviewRow(
@@ -80,23 +88,41 @@ final class AllSectorsShown extends AllSectorsState {
   int get hashCode => Object.hashAll(groups);
 }
 
-/// One centre de secours and its secteurs (« CS GLEIZÉ »).
+/// One centre de secours and its secteurs (« CS GLEIZÉ · 2026 »), whose
+/// header opens the CS page (PLAN §5.22).
 final class CentreGroup {
-  CentreGroup({required this.centre, required List<OverviewRow> rows})
-    : rows = List.unmodifiable(rows);
+  CentreGroup({
+    required this.station,
+    required this.season,
+    required List<OverviewRow> rows,
+  }) : rows = List.unmodifiable(rows);
+
+  /// The centre, as its first secteur names it: what the CS page opens.
+  final RescueCentre station;
+
+  /// Where its year stands: « · 2026 », « · 2026 · terminée ».
+  final CentreSeason season;
+
+  final List<OverviewRow> rows;
 
   /// The centre's name, as it was written.
-  final String centre;
-  final List<OverviewRow> rows;
+  String get centre => station.name;
+
+  /// The year the header shows.
+  int get year => season.year.value;
+
+  /// « · terminée » shows.
+  bool get ended => season is CentreYearEnded;
 
   @override
   bool operator ==(Object other) =>
       other is CentreGroup &&
-      other.centre == centre &&
+      other.station == station &&
+      other.season == season &&
       sameItems(other.rows, rows);
 
   @override
-  int get hashCode => Object.hash(centre, Object.hashAll(rows));
+  int get hashCode => Object.hash(station, season, Object.hashAll(rows));
 }
 
 /// One secteur: « Secteur 12 · 2026 » over « 3 membres · 1 demande en

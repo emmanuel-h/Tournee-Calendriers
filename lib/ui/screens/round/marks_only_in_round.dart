@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tournee_calendriers/presentation/my_sectors/my_sectors_notifier.dart';
 import 'package:tournee_calendriers/presentation/round/marking_access.dart';
 import 'package:tournee_calendriers/presentation/round/round_notifier.dart';
 import 'package:tournee_calendriers/ui/components/action_snack_bar.dart';
@@ -24,7 +25,9 @@ mixin MarksOnlyInRound<T extends ConsumerStatefulWidget>
   /// Whether a tap may open a status picker now. When it may not, says why
   /// in the snackbar: « Commencez une tournée pour marquer les maisons. »
   /// with « Commencer » for a member, « Seuls les membres en tournée
-  /// marquent les maisons. » for an admin visiting the secteur.
+  /// marquent les maisons. » for an admin visiting the secteur, « Campagne
+  /// 2026 terminée : les maisons ne peuvent plus être marquées. » once the
+  /// centre de secours ended the year.
   bool mayMark() {
     final l10n = AppLocalizations.of(context);
     // `ref.read`: only the answer at the moment of the tap matters here.
@@ -39,6 +42,9 @@ mixin MarksOnlyInRound<T extends ConsumerStatefulWidget>
         );
       case MarkingAccess.membersOnly:
         showMessage(l10n.markingMembersOnly);
+      case MarkingAccess.campaignEnded:
+        final year = ref.read(currentSectorProvider)?.campaign.value;
+        if (year != null) showMessage(l10n.markingCampaignEnded(year));
       case MarkingAccess.notYetKnown:
         break;
     }

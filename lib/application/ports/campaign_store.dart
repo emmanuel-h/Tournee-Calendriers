@@ -1,5 +1,6 @@
 import 'package:tournee_calendriers/domain/sector/campaign_retention.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
+import 'package:tournee_calendriers/domain/sector/member_name.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
@@ -15,6 +16,54 @@ enum CampaignFailure {
   /// reopens or starts a campaign (PLAN §5.22, §5.23); the phone no longer
   /// holds that.
   notAdmin,
+}
+
+/// Who ended a campaign, and when (« Par Léa, le 15 janv. », PLAN
+/// §5.22).
+final class CampaignEnd {
+  const CampaignEnd({required this.at, this.by});
+
+  /// When it was ended, at the server's time.
+  final DateTime at;
+
+  /// The name of who ended it: their name as an administrator, or as a
+  /// member of the secteur; null when the server knows none (« Le 15
+  /// janv. »).
+  final MemberName? by;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CampaignEnd && other.at == at && other.by == by;
+
+  @override
+  int get hashCode => Object.hash(at, by);
+
+  @override
+  String toString() => 'CampaignEnd($at, ${by?.text ?? '-'})';
+}
+
+/// What the CS page tells of the campaign of one secteur (PLAN §5.22):
+/// its validated tournées (« 14 tournées validées dans les 3 secteurs »)
+/// and, once ended, who ended it and when.
+final class CampaignFacts {
+  const CampaignFacts({required this.validatedRounds, this.end});
+
+  final int validatedRounds;
+
+  /// Null while the campaign is not ended.
+  final CampaignEnd? end;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CampaignFacts &&
+      other.validatedRounds == validatedRounds &&
+      other.end == end;
+
+  @override
+  int get hashCode => Object.hash(validatedRounds, end);
+
+  @override
+  String toString() => 'CampaignFacts($validatedRounds rounds, $end)';
 }
 
 /// The campaigns of a secteur on the server, as an admin ending a year
@@ -49,6 +98,14 @@ abstract interface class CampaignStore {
   /// Nothing changes when the secteur works on another year, or when
   /// [year] is not ended.
   Future<Result<void, CampaignFailure>> reopen(
+    SectorId sector,
+    CampaignYear year,
+  );
+
+  /// The validated tournées of the campaign [year] of [sector], and who
+  /// ended it and when once it is ended: what the CS page shows of it
+  /// (PLAN §5.22).
+  Future<Result<CampaignFacts, CampaignFailure>> factsOf(
     SectorId sector,
     CampaignYear year,
   );

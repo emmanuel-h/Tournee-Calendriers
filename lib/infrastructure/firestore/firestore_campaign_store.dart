@@ -95,6 +95,43 @@ final class FirestoreCampaignStore implements CampaignStore {
     return data == null ? null : (ref: ref, data: data);
   }
 
+  /// The campaign's document, a count of its validated tournées (one
+  /// aggregation, not the tournées themselves), then, once ended, the
+  /// documents naming who ended it: their `admins/{uid}` first, their
+  /// member document in the secteur next.
+  @override
+  Future<Result<CampaignFacts, CampaignFailure>> factsOf(
+    SectorId sector,
+    CampaignYear year,
+  ) => _asked(() async {
+    final campaign = await FirestoreLayout.campaignOf(
+      _db,
+      sector,
+      year,
+    ).get(_server);
+    final rounds = await FirestoreLayout.roundsOf(
+      _db,
+      sector,
+      year,
+    ).count().get(source: AggregateSource.server);
+    final ended = campaignEndIn(campaign.data());
+    if (ended == null) {
+      return CampaignFacts(validatedRounds: rounds.count ?? 0);
+    }
+    final admin = await FirestoreLayout.admin(_db, ended.by).get(_server);
+    final member = await FirestoreLayout.membersOf(
+      _db,
+      sector,
+    ).doc(ended.by.value).get(_server);
+    return CampaignFacts(
+      validatedRounds: rounds.count ?? 0,
+      end: CampaignEnd(
+        at: ended.at,
+        by: enderNameFrom(admin: admin.data(), member: member.data()),
+      ),
+    );
+  });
+
   @override
   Future<Result<List<Street>, CampaignFailure>> streetsOf(
     SectorId sector,

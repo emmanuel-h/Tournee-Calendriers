@@ -839,6 +839,29 @@ void main() {
       expect(campaigns.steps, contains('switchTo t12 2027'));
     });
 
+    test('should read a centre with the bound directory, account and '
+        'campaigns', () async {
+      sectorDirectory.overviews = [
+        SectorOverview(
+          id: sector12.id,
+          number: sector12.number,
+          centre: csVillefranche,
+          campaign: campaign2026,
+          activeMembers: 1,
+          pendingRequests: 0,
+          callerIsActive: true,
+        ),
+      ];
+
+      final report = valueOf(
+        await container.read(readCentreProvider)(csVillefranche),
+      );
+
+      expect(report.sectors.single.overview.id, sector12.id);
+      expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);
+      expect(campaigns.steps, contains('factsOf t12 2026'));
+    });
+
     test('should end and reopen a year with the bound directory, account '
         'and campaigns', () async {
       SectorOverview overview({required bool ended}) => SectorOverview(

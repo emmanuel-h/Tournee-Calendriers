@@ -1456,8 +1456,8 @@ admin » for « Nouveau code », « Retirer », « Supprimer » and the campaign
   - **Phones follow:** each secteur of the phone that is not a request listens to its
     `currentCampaign` (`WatchCampaign`) and moves the phone's `SectorSummary` forward, never back
     (`FollowCampaign`, `SectorSummary.followedTo`); the streets, the Collecte and the offline
-    download follow the open secteur's campaign. The snackbar « La campagne 2027 a commencé. » is
-    left to #40.
+    download follow the open secteur's campaign. The snackbar « La campagne 2027 a commencé. »
+    (#40) shows once when the open secteur moves to a later year (`campaignStartedProvider`).
   - **The year left:** an open tournée of it is refused at « Valider » by the rules, and a summary
     not yet sent is refused when sent; Collecte lists under « PAS ENCORE ENVOYÉES » the unsent
     tournées of its year and of the years before it, so such a tournée shows refused with its dons.
@@ -2688,7 +2688,7 @@ stays on the phone, without house or time »** for the time of the tournée only
     pour le retirer de la tournée si la maison n'est finalement pas faite ; il l'oublie dès que la
     tournée est validée et ne l'envoie jamais. », drafted for the user's review.
 
-### 5.22 Centre de secours: the CS page (M6, to build; the year's end delivered in #176)
+### 5.22 Centre de secours: the CS page (M6; the year's end delivered in #176, the page in #40)
 
 Decided with the user 2026-11-17 (ASCII in the terminal, then mockups AllTournees, Centre, CentreEnd, CentreEnded, CentreStart, RunEnded, RunNewYear, approved the same day). Admins
 only (5.12). A centre de secours runs **one campaign year for all its secteurs**: they start and
@@ -2805,12 +2805,47 @@ end together, so no secteur is ever on another year than its CS.
     on its own, a street's missing shape (`MissingShapes`). The 30-day purge of the Corbeille
     runs at start before the end is known: on an ended year the rules refuse a member's purge
     and the phone's copy comes back, harmless.
-  - **For #40:** hide the members' setup entries when the year is ended (✏ of a street, « RUES »
-    and « + Ajouter des rues », « Gérer l'immeuble », the Corbeille's « Restaurer » and
-    « Supprimer »), through `streetSetupOpenProvider` next to `canPrepareStreetsProvider`; until
-    then they show and the server refuses what they send.
+  - **For #40 (delivered):** the members' setup entries are hidden when the year is ended,
+    through `canChangeStreetSetupProvider` (`canPrepareStreetsProvider` and
+    `streetSetupOpenProvider`): ✏ of a street, « + Ajouter des rues » in Secteur (the « RUES »
+    header and the Corbeille row stay: the Corbeille is read-only then), « Gérer l'immeuble »,
+    the Corbeille's « Restaurer » (it has no « Supprimer »).
   - **Reopening is an admin power:** « Rouvrir 2026 » is for an admin with « Campagne » in the
     CS while the next year has not started (the global `admins` is no longer needed).
+
+- **Delivered in #40 (T6.3, 2026-11-29)**, mockups AllTournees, Centre, CentreEnd, CentreEnded,
+  CentreStart, RunEnded, RunNewYear; no rules change:
+  - **Domain:** `centreSeasonOf` (`campaign_roll_over.dart`): `CentreYearRunning(year)` while a
+    secteur has not ended it (a « Terminer » cut off too), `CentreYearEnded(year, next:,
+    mayReopen:)` once all have; secteurs on two years (a « Démarrer » cut off) show the earliest
+    year ended, « Démarrer » leading to the latest, not reopenable. `SetupTally` (streets,
+    numbers, buildings out of the Corbeille: what « Démarrer » copies).
+  - **Application:** `CampaignStore.factsOf` (the validated tournées counted on the server, and
+    who ended the year, `CampaignEnd`: the server's time and the name in their `admins/{uid}`,
+    else their member name in the secteur, else none); `ReadCentre(centre)` → `CentreReport`
+    (the secteurs by number with their streets, the season, the tournées, the setup, the latest
+    end of the season's year).
+  - **Screens:** « Tous les secteurs »: each CS header « CS VILLEFRANCHE · 2026 » (« · TERMINÉE »
+    once ended) with « Gérer le CS › », opening the CS page; the list is read again on return.
+    The hint under it no longer speaks of coverage until #177. The CS page: « Centre de secours ·
+    3 secteurs »; CAMPAGNE (the year, « ● En cours » / « ■ Terminée »; while it runs « 14
+    tournées validées dans les 3 secteurs. » and « ■ Terminer 2026 »; once ended « Par Léa, le
+    15 janv. » (« Le 15 janv. » with no name known), the text, « ▶ Démarrer 2027 » and « Rouvrir
+    2026 », the last without confirmation); a spinner in place of the buttons while an action
+    runs; under the card « Pas de réseau. Réessayez une fois connecté. », « Vous n'avez plus la
+    permission « Campagne » dans ce centre. » or « La campagne a changé entre-temps : la page est
+    à jour. » (the page read again). Actions only with « Campagne » in the CS, « + Nouveau
+    secteur » only with « Secteurs »; it opens « Nouveau secteur » with the CS picked (its year
+    read as for any CS picked). COUVERTURE is left out until #177. A tap on a secteur opens it
+    as « Tous les secteurs » does. Offline: « Pas de réseau : le centre de secours ne peut pas
+    être affiché. » and « Réessayer ».
+  - **Accueil once ended:** « ■ Campagne 2026 terminée » over « Merci ! Les maisons ne peuvent
+    plus être marquées. La prochaine campagne démarrera plus tard. » in place of « Commencer une
+    tournée » (no tournée may start); a tap on a house or a door, tournée on or not, says
+    « Campagne 2026 terminée : les maisons ne peuvent plus être marquées. »
+    (`MarkingAccess.campaignEnded`).
+  - **Instrumented:** `admin_test.dart` ends and starts the CS Villefranche's year through the
+    real rules (the CS page, the 12's Accueil once ended, the snackbar, « Secteur 12 · 2027 »).
 
 ### 5.23 Rôles et permissions (M12, to build before §5.22)
 

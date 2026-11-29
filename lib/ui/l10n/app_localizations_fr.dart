@@ -2094,7 +2094,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get allSectorsHint =>
-      'Ouvrez un secteur pour le gérer : code, équipe, rues. Vous n\'y entrez comme membre que si vous le rejoignez.';
+      '« Gérer le CS » : la campagne de tous ses secteurs. Ouvrez un secteur pour son code, son équipe, ses rues.';
 
   @override
   String get allSectorsEmpty => 'Aucun secteur pour l\'instant.';
@@ -3843,4 +3843,293 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get adminFormSave => 'Enregistrer';
+
+  @override
+  String allSectorsCentre(String centre, int year) {
+    return '$centre · $year';
+  }
+
+  @override
+  String allSectorsCentreEnded(String centre, int year) {
+    return '$centre · $year · terminée';
+  }
+
+  @override
+  String get allSectorsCentreManage => 'Gérer le CS';
+
+  @override
+  String allSectorsCentreSemantics(String centre, int year) {
+    return '$centre, campagne $year, gérer le centre';
+  }
+
+  @override
+  String allSectorsCentreEndedSemantics(String centre, int year) {
+    return '$centre, campagne $year terminée, gérer le centre';
+  }
+
+  @override
+  String centreSubtitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count secteurs',
+      one: '1 secteur',
+      zero: 'aucun secteur',
+    );
+    return 'Centre de secours · $_temp0';
+  }
+
+  @override
+  String get centreCampaignHeader => 'Campagne';
+
+  @override
+  String get centreRunning => 'En cours';
+
+  @override
+  String get centreEnded => 'Terminée';
+
+  @override
+  String centreRounds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tournées validées',
+      one: '1 tournée validée',
+      zero: 'Aucune tournée validée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreRoundsIn(String rounds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'les $count secteurs',
+      one: 'le secteur',
+    );
+    return '$rounds dans $_temp0.';
+  }
+
+  @override
+  String centreEndedBy(String name, DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Par $name, le $dayString';
+  }
+
+  @override
+  String centreEndedOn(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return 'Le $dayString';
+  }
+
+  @override
+  String get centreEndedFrozen => 'Plus aucune maison ne peut être marquée.';
+
+  @override
+  String centreEndedPrepare(int year) {
+    return 'Préparez les secteurs pour $year (rues, parties, immeubles), puis démarrez : tout sera repris.';
+  }
+
+  @override
+  String centreEnd(int year) {
+    return 'Terminer $year';
+  }
+
+  @override
+  String centreStart(int year) {
+    return 'Démarrer $year';
+  }
+
+  @override
+  String centreReopen(int year) {
+    return 'Rouvrir $year';
+  }
+
+  @override
+  String centreEndTitle(int year) {
+    return 'Terminer $year ?';
+  }
+
+  @override
+  String centreEndFrozen(int count, String centre) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'les $count secteurs',
+      one: 'le secteur',
+    );
+    return 'Dans $_temp0 du $centre, plus personne ne pourra marquer de maison ni valider de tournée.';
+  }
+
+  @override
+  String get centreEndRefused =>
+      'Une tournée en cours ou pas encore envoyée sera refusée : prévenez les équipes avant.';
+
+  @override
+  String get centreEndSetupOpen =>
+      'Vous pourrez encore modifier les rues, les parties et les secteurs.';
+
+  @override
+  String get centreEndConfirm => 'Terminer';
+
+  @override
+  String centreStartTitle(int year) {
+    return 'Démarrer $year ?';
+  }
+
+  @override
+  String centreStartKept(int year) {
+    return 'Repris de $year';
+  }
+
+  @override
+  String centreStartKeptSectors(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count secteurs, leurs membres et leurs codes',
+      one: '1 secteur, ses membres et son code',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreStartStreets(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString rues',
+      one: '1 rue',
+      zero: 'aucune rue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreStartNumbers(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString numéros',
+      one: '1 numéro',
+      zero: 'aucun numéro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreStartBuildings(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString immeubles',
+      one: '1 immeuble',
+      zero: 'aucun immeuble',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreStartSetup(String streets, String numbers, String buildings) {
+    return '$streets, $numbers, $buildings';
+  }
+
+  @override
+  String get centreStartReset => 'Remis à zéro';
+
+  @override
+  String get centreStartResetWhat => 'les maisons, les portes, les calendriers';
+
+  @override
+  String centreStartHidden(int year) {
+    return 'Les marques de $year ne seront plus visibles dans l\'application.';
+  }
+
+  @override
+  String get centreStartNetwork => 'Connexion internet nécessaire.';
+
+  @override
+  String get centreStartConfirm => 'Démarrer';
+
+  @override
+  String centreSectors(int count) {
+    return 'Secteurs ($count)';
+  }
+
+  @override
+  String centreSectorTitle(int number) {
+    return 'Secteur $number';
+  }
+
+  @override
+  String centreSectorStreets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rues',
+      one: '1 rue',
+      zero: 'aucune rue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreSectorDetails(String members, String streets) {
+    return '$members · $streets';
+  }
+
+  @override
+  String get centreNewSector => '+ Nouveau secteur';
+
+  @override
+  String get centreOffline =>
+      'Pas de réseau : le centre de secours ne peut pas être affiché.';
+
+  @override
+  String get centreFailedNoNetwork =>
+      'Pas de réseau. Réessayez une fois connecté.';
+
+  @override
+  String get centreFailedNotAllowed =>
+      'Vous n\'avez plus la permission « Campagne » dans ce centre.';
+
+  @override
+  String get centreFailedChanged =>
+      'La campagne a changé entre-temps : la page est à jour.';
+
+  @override
+  String homeCampaignEndedTitle(int year) {
+    return 'Campagne $year terminée';
+  }
+
+  @override
+  String get homeCampaignEndedBody =>
+      'Merci ! Les maisons ne peuvent plus être marquées. La prochaine campagne démarrera plus tard.';
+
+  @override
+  String markingCampaignEnded(int year) {
+    return 'Campagne $year terminée : les maisons ne peuvent plus être marquées.';
+  }
+
+  @override
+  String campaignStarted(int year) {
+    return 'La campagne $year a commencé.';
+  }
 }

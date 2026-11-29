@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/round/round_id.dart';
+import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/building/dwelling.dart';
@@ -16,6 +17,7 @@ import 'package:tournee_calendriers/ui/screens/admins/admin_form_screen.dart';
 import 'package:tournee_calendriers/ui/screens/admins/admins_screen.dart';
 import 'package:tournee_calendriers/ui/screens/all_sectors/all_sectors_screen.dart';
 import 'package:tournee_calendriers/ui/screens/building/adjust_doors_screen.dart';
+import 'package:tournee_calendriers/ui/screens/centre/centre_screen.dart';
 import 'package:tournee_calendriers/ui/screens/come_backs/come_backs_screen.dart';
 import 'package:tournee_calendriers/ui/screens/component_gallery_screen.dart';
 import 'package:tournee_calendriers/ui/screens/corbeille/corbeille_screen.dart';
@@ -106,9 +108,15 @@ GoRouter buildAppRouter({
       path: AppRoutes.welcome,
       builder: (context, state) => const WelcomeScreen(),
     ),
+    // `extra`: the centre picked first, from the CS page.
     GoRoute(
       path: AppRoutes.create,
-      builder: (context, state) => const CreateSectorScreen(),
+      builder: (context, state) => CreateSectorScreen(
+        centre: switch (state.extra) {
+          final RescueCentre centre => centre,
+          _ => null,
+        },
+      ),
     ),
     GoRoute(
       path: AppRoutes.join,
@@ -132,6 +140,15 @@ GoRouter buildAppRouter({
     GoRoute(
       path: AppRoutes.allSectors,
       builder: (context, state) => const AllSectorsScreen(),
+    ),
+    // Pushed by a centre's header of « Tous les secteurs », with the
+    // centre as `extra`; a link without one goes to the list.
+    GoRoute(
+      path: AppRoutes.centre,
+      redirect: (context, state) =>
+          state.extra is RescueCentre ? null : AppRoutes.allSectors,
+      builder: (context, state) =>
+          CentreScreen(centre: state.extra! as RescueCentre),
     ),
     GoRoute(
       path: AppRoutes.settings,

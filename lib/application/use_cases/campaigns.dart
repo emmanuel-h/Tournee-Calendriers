@@ -10,6 +10,8 @@ import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_summary.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/shared/same_items.dart';
+import 'package:tournee_calendriers/domain/street/setup_tally.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 
 // The year of a centre de secours (PLAN §5.10, §5.22): an admin with
@@ -360,6 +362,178 @@ final class ReopenCampaign {
       }
     }
     return const Ok(null);
+  }
+}
+
+/// One secteur on the CS page (« Secteur 49 · 5 membres · 38 rues », PLAN
+/// §5.22): as « Tous les secteurs » lists it, with its streets counted.
+final class CentreSector {
+  const CentreSector({required this.overview, required this.streets});
+
+  final SectorOverview overview;
+
+  /// Its streets in the year it works on, those in the Corbeille left out.
+  final int streets;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreSector &&
+      other.overview == overview &&
+      other.streets == streets;
+
+  @override
+  int get hashCode => Object.hash(overview, streets);
+
+  @override
+  String toString() => 'CentreSector($overview, $streets streets)';
+}
+
+/// What the CS page shows of a centre de secours (PLAN §5.22, mockups
+/// Centre, CentreEnded): its secteurs, where its year stands, how many
+/// tournées were validated in it, who ended it and when, and the setup
+/// « Démarrer » would carry over.
+final class CentreReport {
+  CentreReport({
+    required this.centre,
+    required List<CentreSector> sectors,
+    required this.season,
+    required this.validatedRounds,
+    required this.setup,
+    this.end,
+  }) : sectors = List.unmodifiable(sectors);
+
+  final RescueCentre centre;
+
+  /// Its secteurs, by number.
+  final List<CentreSector> sectors;
+
+  /// Where its year stands; null when it has no secteur.
+  final CentreSeason? season;
+
+  /// The validated tournées of every secteur, each in the year it works
+  /// on.
+  final int validatedRounds;
+
+  /// The streets, numbers and buildings of every secteur, each in the year
+  /// it works on: what « Démarrer » copies.
+  final SetupTally setup;
+
+  /// The latest end of the season's year among the secteurs, null while
+  /// none has ended it.
+  final CampaignEnd? end;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CentreReport &&
+      other.centre == centre &&
+      sameItems(other.sectors, sectors) &&
+      other.season == season &&
+      other.validatedRounds == validatedRounds &&
+      other.setup == setup &&
+      other.end == end;
+
+  @override
+  int get hashCode => Object.hash(
+    centre,
+    Object.hashAll(sectors),
+    season,
+    validatedRounds,
+    setup,
+    end,
+  );
+
+  @override
+  String toString() =>
+      'CentreReport(${centre.name}, $sectors, $season, '
+      '$validatedRounds rounds, $setup, $end)';
+}
+
+/// The CS page (PLAN §5.22): every secteur of the centre de secours
+/// [RescueCentre], read from the server with its campaign's validated
+/// tournées, its end and its streets, for an admin holding any permission
+/// in the CS. Needs the network: fails with [DirectoryFailure.noNetwork]
+/// offline, and with [DirectoryFailure.notAdmin] when the server refuses.
+final class ReadCentre {
+  const ReadCentre(this._directory, this._account, this._campaigns);
+
+  final SectorDirectory _directory;
+  final MemberAccount _account;
+  final CampaignStore _campaigns;
+
+  Future<Result<CentreReport, DirectoryFailure>> call(
+    RescueCentre centre,
+  ) async {
+    final List<SectorOverview> overviews;
+    switch (await _centreSectors(_directory, _account, centre)) {
+      case Ok(value: (_, final value)):
+        overviews = [...value]
+          ..sort((a, b) => a.number.value.compareTo(b.number.value));
+      case Err(:final failure):
+        return Err(failure);
+    }
+    // Every secteur asked at once: each answer waits for the server.
+    final read = await Future.wait([
+      for (final sector in overviews) _read(sector),
+    ]);
+    final sectors = <CentreSector>[];
+    var setup = SetupTally.none;
+    var rounds = 0;
+    final ends = <(CampaignYear, CampaignEnd)>[];
+    for (final (index, answer) in read.indexed) {
+      switch (answer) {
+        case Err(failure: CampaignFailure.noNetwork):
+          return const Err(DirectoryFailure.noNetwork);
+        case Err(failure: CampaignFailure.notAdmin):
+          return const Err(DirectoryFailure.notAdmin);
+        case Ok(value: (final tally, final facts)):
+          final overview = overviews[index];
+          sectors.add(CentreSector(overview: overview, streets: tally.streets));
+          setup += tally;
+          rounds += facts.validatedRounds;
+          if (facts.end case final end?) ends.add((overview.campaign, end));
+      }
+    }
+    final season = centreSeasonOf([
+      for (final sector in overviews) sector.campaignState,
+    ]);
+    return Ok(
+      CentreReport(
+        centre: centre,
+        sectors: sectors,
+        season: season,
+        validatedRounds: rounds,
+        setup: setup,
+        end: _latestEnd(ends, season?.year),
+      ),
+    );
+  }
+
+  /// The setup and the facts of [sector]'s campaign, or the first failure.
+  Future<Result<(SetupTally, CampaignFacts), CampaignFailure>> _read(
+    SectorOverview sector,
+  ) async {
+    final streets = await _campaigns.streetsOf(sector.id, sector.campaign);
+    final facts = await _campaigns.factsOf(sector.id, sector.campaign);
+    return switch ((streets, facts)) {
+      (Ok(value: final streets), Ok(value: final facts)) => Ok((
+        SetupTally.of(streets),
+        facts,
+      )),
+      (Err(:final failure), _) || (_, Err(:final failure)) => Err(failure),
+    };
+  }
+
+  /// The latest of [ends] made in [year]: « Par Léa, le 15 janv. ».
+  CampaignEnd? _latestEnd(
+    List<(CampaignYear, CampaignEnd)> ends,
+    CampaignYear? year,
+  ) {
+    CampaignEnd? latest;
+    for (final (endedYear, end) in ends) {
+      if (endedYear != year) continue;
+      if (latest == null || end.at.isAfter(latest.at)) latest = end;
+    }
+    return latest;
   }
 }
 

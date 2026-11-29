@@ -4,6 +4,7 @@ import 'package:tournee_calendriers/domain/round/donation.dart';
 import 'package:tournee_calendriers/domain/round/round.dart';
 import 'package:tournee_calendriers/domain/sector/member.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/presentation/campaign/open_campaign_ended.dart';
 import 'package:tournee_calendriers/presentation/dependencies.dart';
 import 'package:tournee_calendriers/presentation/my_sectors/my_sectors_notifier.dart';
 import 'package:tournee_calendriers/presentation/round/round_view.dart';
@@ -55,6 +56,9 @@ final class RoundNotifier extends Notifier<RoundView> {
       state = _render();
     });
     ref.onDispose(subscription.cancel);
+    // `ref.listen`: the year ended (or reopened) changes whether a tournée
+    // may start, without the tournée being read again.
+    ref.listen(openCampaignEndedProvider, (_, _) => state = _render());
     return _render();
   }
 
@@ -63,7 +67,10 @@ final class RoundNotifier extends Notifier<RoundView> {
     final round = _round;
     if (round == null) {
       final status = ref.read(currentSectorProvider)?.status;
-      return RoundOff(canStart: status == MemberStatus.active);
+      // No tournée once the centre de secours ended the year (PLAN
+      // §5.22): Accueil says « Campagne 2026 terminée » instead.
+      final ended = ref.read(openCampaignEndedProvider).value ?? false;
+      return RoundOff(canStart: status == MemberStatus.active && !ended);
     }
     return RoundOn(
       startedAt: round.startedAt.toLocal(),

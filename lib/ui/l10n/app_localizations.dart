@@ -3043,7 +3043,7 @@ abstract class AppLocalizations {
   /// Under the list of « Tous les secteurs » (AllSectors mockup).
   ///
   /// In fr, this message translates to:
-  /// **'Ouvrez un secteur pour le gérer : code, équipe, rues. Vous n\'y entrez comme membre que si vous le rejoignez.'**
+  /// **'« Gérer le CS » : la campagne de tous ses secteurs. Ouvrez un secteur pour son code, son équipe, ses rues.'**
   String get allSectorsHint;
 
   /// « Tous les secteurs » when the app has none.
@@ -5384,6 +5384,294 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Enregistrer'**
   String get adminFormSave;
+
+  /// Header of a centre de secours in « Tous les secteurs » (AllTournees mockup), shown in capitals: « CS VILLEFRANCHE · 2026 ». It opens the CS page.
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} · {year}'**
+  String allSectorsCentre(String centre, int year);
+
+  /// Header of a centre de secours in « Tous les secteurs » once its year is ended, shown in capitals: « CS ANSE · 2025 · TERMINÉE ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} · {year} · terminée'**
+  String allSectorsCentreEnded(String centre, int year);
+
+  /// Right of each centre's header in « Tous les secteurs », with ›: opens the CS page.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gérer le CS'**
+  String get allSectorsCentreManage;
+
+  /// Screen-reader name of a centre's header in « Tous les secteurs ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre}, campagne {year}, gérer le centre'**
+  String allSectorsCentreSemantics(String centre, int year);
+
+  /// Screen-reader name of a centre's header in « Tous les secteurs » once its year is ended.
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre}, campagne {year} terminée, gérer le centre'**
+  String allSectorsCentreEndedSemantics(String centre, int year);
+
+  /// Under the name of the centre on the CS page (Centre mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Centre de secours · {count, plural, =0{aucun secteur} =1{1 secteur} other{{count} secteurs}}'**
+  String centreSubtitle(int count);
+
+  /// Header of the CAMPAGNE card of the CS page (shown in capitals).
+  ///
+  /// In fr, this message translates to:
+  /// **'Campagne'**
+  String get centreCampaignHeader;
+
+  /// State of the year on the CAMPAGNE card while it runs, after a green dot.
+  ///
+  /// In fr, this message translates to:
+  /// **'En cours'**
+  String get centreRunning;
+
+  /// State of the year on the CAMPAGNE card once ended, after a grey square.
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminée'**
+  String get centreEnded;
+
+  /// Start of the line of the CAMPAGNE card while the year runs: « 14 tournées validées » (followed by centreRoundsIn).
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{Aucune tournée validée} =1{1 tournée validée} other{{count} tournées validées}}'**
+  String centreRounds(int count);
+
+  /// The line of the CAMPAGNE card while the year runs: « 14 tournées validées dans les 3 secteurs. ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{rounds} dans {count, plural, =1{le secteur} other{les {count} secteurs}}.'**
+  String centreRoundsIn(String rounds, int count);
+
+  /// On the CAMPAGNE card once the year is ended (CentreEnded mockup): who ended it and when.
+  ///
+  /// In fr, this message translates to:
+  /// **'Par {name}, le {day}'**
+  String centreEndedBy(String name, DateTime day);
+
+  /// On the CAMPAGNE card once the year is ended, when the app does not know who ended it.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le {day}'**
+  String centreEndedOn(DateTime day);
+
+  /// On the CAMPAGNE card once the year is ended.
+  ///
+  /// In fr, this message translates to:
+  /// **'Plus aucune maison ne peut être marquée.'**
+  String get centreEndedFrozen;
+
+  /// On the CAMPAGNE card once the year is ended, after centreEndedFrozen.
+  ///
+  /// In fr, this message translates to:
+  /// **'Préparez les secteurs pour {year} (rues, parties, immeubles), puis démarrez : tout sera repris.'**
+  String centreEndedPrepare(int year);
+
+  /// Button of the CAMPAGNE card while the year runs (admins with « Campagne »).
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminer {year}'**
+  String centreEnd(int year);
+
+  /// Button of the CAMPAGNE card once the year is ended (admins with « Campagne »): starts the next year.
+  ///
+  /// In fr, this message translates to:
+  /// **'Démarrer {year}'**
+  String centreStart(int year);
+
+  /// Text button under « Démarrer » once the year is ended (admins with « Campagne »): undoes « Terminer ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Rouvrir {year}'**
+  String centreReopen(int year);
+
+  /// Title of the confirmation of « Terminer 2026 » (CentreEnd mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminer {year} ?'**
+  String centreEndTitle(int year);
+
+  /// First paragraph of « Terminer 2026 ? ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans {count, plural, =1{le secteur} other{les {count} secteurs}} du {centre}, plus personne ne pourra marquer de maison ni valider de tournée.'**
+  String centreEndFrozen(int count, String centre);
+
+  /// Second paragraph of « Terminer 2026 ? ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Une tournée en cours ou pas encore envoyée sera refusée : prévenez les équipes avant.'**
+  String get centreEndRefused;
+
+  /// Third paragraph of « Terminer 2026 ? ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous pourrez encore modifier les rues, les parties et les secteurs.'**
+  String get centreEndSetupOpen;
+
+  /// Confirm button of « Terminer 2026 ? ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Terminer'**
+  String get centreEndConfirm;
+
+  /// Title of the confirmation of « Démarrer 2027 » (CentreStart mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Démarrer {year} ?'**
+  String centreStartTitle(int year);
+
+  /// Header of what « Démarrer 2027 ? » carries over from the year left.
+  ///
+  /// In fr, this message translates to:
+  /// **'Repris de {year}'**
+  String centreStartKept(int year);
+
+  /// A line of « Repris de 2026 », after ✓.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 secteur, ses membres et son code} other{{count} secteurs, leurs membres et leurs codes}}'**
+  String centreStartKeptSectors(int count);
+
+  /// Start of the line « 98 rues, 2 412 numéros, 14 immeubles » of « Repris de 2026 ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{aucune rue} =1{1 rue} other{{count} rues}}'**
+  String centreStartStreets(int count);
+
+  /// Middle of the line « 98 rues, 2 412 numéros, 14 immeubles ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{aucun numéro} =1{1 numéro} other{{count} numéros}}'**
+  String centreStartNumbers(int count);
+
+  /// End of the line « 98 rues, 2 412 numéros, 14 immeubles ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{aucun immeuble} =1{1 immeuble} other{{count} immeubles}}'**
+  String centreStartBuildings(int count);
+
+  /// The line « 98 rues, 2 412 numéros, 14 immeubles » of « Repris de 2026 », after ✓, shown with a capital first letter.
+  ///
+  /// In fr, this message translates to:
+  /// **'{streets}, {numbers}, {buildings}'**
+  String centreStartSetup(String streets, String numbers, String buildings);
+
+  /// Header of what « Démarrer 2027 ? » starts again.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remis à zéro'**
+  String get centreStartReset;
+
+  /// The line of « Remis à zéro », after ○.
+  ///
+  /// In fr, this message translates to:
+  /// **'les maisons, les portes, les calendriers'**
+  String get centreStartResetWhat;
+
+  /// In « Démarrer 2027 ? »: the year left is not shown any more.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les marques de {year} ne seront plus visibles dans l\'application.'**
+  String centreStartHidden(int year);
+
+  /// Last line of « Démarrer 2027 ? », after a wifi icon.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion internet nécessaire.'**
+  String get centreStartNetwork;
+
+  /// Confirm button of « Démarrer 2027 ? ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Démarrer'**
+  String get centreStartConfirm;
+
+  /// Header of the secteurs of the CS page (shown in capitals).
+  ///
+  /// In fr, this message translates to:
+  /// **'Secteurs ({count})'**
+  String centreSectors(int count);
+
+  /// A secteur of the CS page.
+  ///
+  /// In fr, this message translates to:
+  /// **'Secteur {number}'**
+  String centreSectorTitle(int number);
+
+  /// The streets of a secteur of the CS page, after its members: « 5 membres · 38 rues ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{aucune rue} =1{1 rue} other{{count} rues}}'**
+  String centreSectorStreets(int count);
+
+  /// Under a secteur of the CS page: « 5 membres · 38 rues ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{members} · {streets}'**
+  String centreSectorDetails(String members, String streets);
+
+  /// Last row of the secteurs of the CS page (admins with « Secteurs »): opens « Nouveau secteur » with this centre picked.
+  ///
+  /// In fr, this message translates to:
+  /// **'+ Nouveau secteur'**
+  String get centreNewSector;
+
+  /// The CS page when the server cannot be reached; « Réessayer » under it.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de réseau : le centre de secours ne peut pas être affiché.'**
+  String get centreOffline;
+
+  /// Under the CAMPAGNE card when « Terminer », « Démarrer » or « Rouvrir » could not reach the server: what was done stays done, trying again finishes it.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de réseau. Réessayez une fois connecté.'**
+  String get centreFailedNoNetwork;
+
+  /// Under the CAMPAGNE card when the server refused « Terminer », « Démarrer » or « Rouvrir ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous n\'avez plus la permission « Campagne » dans ce centre.'**
+  String get centreFailedNotAllowed;
+
+  /// Under the CAMPAGNE card when the year moved meanwhile (another admin): the page shows it as it is now.
+  ///
+  /// In fr, this message translates to:
+  /// **'La campagne a changé entre-temps : la page est à jour.'**
+  String get centreFailedChanged;
+
+  /// Accueil, in place of « Commencer une tournée », once the centre de secours ended the year (RunEnded mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Campagne {year} terminée'**
+  String homeCampaignEndedTitle(int year);
+
+  /// Under « Campagne 2026 terminée » on Accueil.
+  ///
+  /// In fr, this message translates to:
+  /// **'Merci ! Les maisons ne peuvent plus être marquées. La prochaine campagne démarrera plus tard.'**
+  String get homeCampaignEndedBody;
+
+  /// Snackbar of a tap on a house or a door once the centre de secours ended the year.
+  ///
+  /// In fr, this message translates to:
+  /// **'Campagne {year} terminée : les maisons ne peuvent plus être marquées.'**
+  String markingCampaignEnded(int year);
+
+  /// Snackbar, once, when the phone follows the open secteur to the new year (RunNewYear mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'La campagne {year} a commencé.'**
+  String campaignStarted(int year);
 }
 
 class _AppLocalizationsDelegate
