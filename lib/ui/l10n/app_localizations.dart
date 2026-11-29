@@ -1738,6 +1738,18 @@ abstract class AppLocalizations {
   /// **'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.'**
   String get release0250Building;
 
+  /// Line of Nouveautés for 0.28.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'« Nouveau secteur » : le centre de secours se choisit dans une liste, et l\'année est celle du centre.'**
+  String get release0280Centre;
+
+  /// Line of Nouveautés for 0.28.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Icône de l\'application retouchée.'**
+  String get release0280Icon;
+
   /// Line of « Nouveautés » for 0.27.0.
   ///
   /// In fr, this message translates to:
