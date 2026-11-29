@@ -2698,24 +2698,6 @@ abstract class AppLocalizations {
   /// **'Choisir un centre de secours'**
   String get createCentreChoose;
 
-  /// Under the centres of the « Centre de secours » sheet of « Nouveau secteur » (CreateCentre mockup).
-  ///
-  /// In fr, this message translates to:
-  /// **'Les centres où vous avez la permission « Secteurs ».'**
-  String get createCentreSheetHelp;
-
-  /// Help of the CS sheet for the holder of the global « centres » only: nobody else learns the role exists (PLAN §5.23).
-  ///
-  /// In fr, this message translates to:
-  /// **'Les centres où vous avez la permission « Secteurs ». Un nouveau centre : le super administrateur.'**
-  String get createCentreSheetHelpSuper;
-
-  /// Header over « Nouveau centre de secours » in the sheet, shown only to the one who may create a centre.
-  ///
-  /// In fr, this message translates to:
-  /// **'Super administrateur seulement'**
-  String get createCentreSuperOnly;
-
   /// Last row of the sheet (after a +) and title of the window where its name is typed.
   ///
   /// In fr, this message translates to:

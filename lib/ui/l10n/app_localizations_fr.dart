@@ -1849,17 +1849,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get createCentreChoose => 'Choisir un centre de secours';
 
   @override
-  String get createCentreSheetHelp =>
-      'Les centres où vous avez la permission « Secteurs ».';
-
-  @override
-  String get createCentreSheetHelpSuper =>
-      'Les centres où vous avez la permission « Secteurs ». Un nouveau centre : le super administrateur.';
-
-  @override
-  String get createCentreSuperOnly => 'Super administrateur seulement';
-
-  @override
   String get createCentreNew => 'Nouveau centre de secours';
 
   @override

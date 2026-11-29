@@ -198,12 +198,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.text('Les centres où vous avez la permission « Secteurs ».'),
-      findsOneWidget,
-    );
     expect(find.byKey(const Key('create.centre.new')), findsNothing);
-    expect(find.text('SUPER ADMINISTRATEUR SEULEMENT'), findsNothing);
     // Nothing tells an admin a super admin exists (PLAN §5.23).
     expect(find.textContaining('super administrateur'), findsNothing);
 
@@ -263,11 +258,9 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(const Key('create.centre')));
     await tester.pumpAndSettle();
-    expect(find.text('SUPER ADMINISTRATEUR SEULEMENT'), findsOneWidget);
-    expect(
-      find.textContaining('Un nouveau centre\u00a0: le super administrateur.'),
-      findsOneWidget,
-    );
+    // No word of the role beyond the row itself (PLAN §5.23).
+    expect(find.textContaining('super administrateur'), findsNothing);
+    expect(find.byKey(const Key('create.centre.new')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('create.centre.new')));
     await tester.pumpAndSettle();

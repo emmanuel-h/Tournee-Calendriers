@@ -2911,10 +2911,9 @@ change; replaces the typed « Centre de secours » of 5.2:
   or its secteurs disagree.
 - **Screen:** « Centre de secours » is a field-shaped button (« Choisir un centre de secours »
   until picked, ▾) opening a sheet « Centre de secours »: the known `rescueCentres` where the
-  admin holds « Secteurs », by name, ✓ on the one picked; « Les centres où vous avez la
-  permission « Secteurs ». Un nouveau centre : le super administrateur. »; then, for the
-  holder of `centres` only, « SUPER ADMINISTRATEUR SEULEMENT » and « + Nouveau centre de
-  secours », which opens a window « Nouveau centre de secours » (« Nom du centre »,
+  admin holds « Secteurs », by name, ✓ on the one picked; then, for the holder of `centres`
+  only, « + Nouveau centre de secours » (no help line, no header: removed at the user's
+  request 2026-11-29), which opens a window « Nouveau centre de secours » (« Nom du centre »,
   « Annuler » / « Ajouter »; « Nom limité à 80 caractères. », « CS Villefranche existe
   déjà. » for a station the app knows, written any way, the admin's or not: « Ajouter » off).
   A single CS in the sheet is picked at once (the sheet still opens, for « + Nouveau »).

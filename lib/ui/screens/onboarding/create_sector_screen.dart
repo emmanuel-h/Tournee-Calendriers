@@ -12,7 +12,6 @@ import 'package:tournee_calendriers/ui/components/alert_box.dart';
 import 'package:tournee_calendriers/ui/components/app_buttons.dart';
 import 'package:tournee_calendriers/ui/components/join_code_text.dart';
 import 'package:tournee_calendriers/ui/components/join_qr_code.dart';
-import 'package:tournee_calendriers/ui/components/section_header.dart';
 import 'package:tournee_calendriers/ui/components/sheet_scaffold.dart';
 import 'package:tournee_calendriers/ui/l10n/app_localizations.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
@@ -372,25 +371,7 @@ final class _CentreSheet extends ConsumerWidget {
             selected: centre == picked,
             onTap: () => Navigator.of(context).pop(_KnownCentrePick(centre)),
           ),
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          // Only the holder of `centres` reads of the super admin: nothing
-          // else in the app reveals the role (PLAN §5.23).
-          child: Text(
-            state.mayAddCentre
-                ? l10n.createCentreSheetHelpSuper
-                : l10n.createCentreSheetHelp,
-            style: AppTextStyles.helper.copyWith(
-              color: colors.muted,
-              height: 1.4,
-            ),
-          ),
-        ),
-        if (state.mayAddCentre) ...[
-          SectionHeader(
-            l10n.createCentreSuperOnly,
-            padding: const EdgeInsets.only(top: 14, bottom: 8),
-          ),
+        if (state.mayAddCentre)
           _SheetRow(
             key: const Key('create.centre.new'),
             label: l10n.createCentreNew,
@@ -398,7 +379,6 @@ final class _CentreSheet extends ConsumerWidget {
             color: colors.accent,
             onTap: () => Navigator.of(context).pop(const _NewCentrePick()),
           ),
-        ],
       ],
     );
   }
