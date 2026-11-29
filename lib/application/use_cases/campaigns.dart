@@ -13,8 +13,8 @@ import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 
 // The year of a centre de secours (PLAN §5.10, §5.22): an admin with
-// « Campagne » ends it for every secteur of the CS ([EndCampaign]), the
-// super admin may reopen it ([ReopenCampaign]) until the next one starts;
+// « Campagne » ends it for every secteur of the CS ([EndCampaign]), and
+// may reopen it ([ReopenCampaign]) until the next one starts;
 // once ended, an admin moves every secteur of the CS to the next year
 // ([StartCampaign], over the core [RollOverSector]). Every phone of those
 // teams follows ([FollowCampaign], [WatchCampaignEnded]).
@@ -237,8 +237,8 @@ enum EndCampaignFailure {
 /// secteur of a centre de secours (an admin with « Campagne » in the CS),
 /// read from the server, one after the other, recording who ended it:
 /// marks, tournées and dons are frozen from then on (an open or unsent
-/// tournée is refused, PLAN §5.16), the setup stays editable. Needs the
-/// network.
+/// tournée is refused, PLAN §5.16), the setup stays editable by the
+/// admins with « Rues » alone. Needs the network.
 ///
 /// Resumable: cut off midway, the secteurs ended stay ended, and the same
 /// call ends the others.
@@ -296,8 +296,8 @@ enum ReopenCampaignFailure {
   /// stay open: « Rouvrir » again reopens the others.
   noNetwork,
 
-  /// The server refused: only the super admin reopens a year, holding
-  /// « Campagne » in the CS too (PLAN §5.23).
+  /// The server refused: only an admin with « Campagne » in the CS
+  /// reopens a year (PLAN §5.22); the phone no longer holds that.
   notAdmin,
 
   /// The centre has no secteur.
@@ -311,7 +311,7 @@ enum ReopenCampaignFailure {
   notEnded,
 }
 
-/// « Rouvrir 2026 » (PLAN §5.22, §5.23): the super admin undoes
+/// « Rouvrir 2026 » (PLAN §5.22): an admin with « Campagne » undoes
 /// « Terminer » for every secteur of a centre de secours that has the year
 /// [CampaignYear] ended, read from the server, while the next year has not
 /// started. Marking and tournées are open again. Needs the network;

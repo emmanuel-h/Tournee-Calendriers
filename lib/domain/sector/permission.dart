@@ -4,8 +4,8 @@
 /// The security rules check the same permission against the secteur's
 /// `centreKey`, so the app only uses them to show or hide a command.
 enum Permission {
-  /// « Campagne »: end and start the CS's year (PLAN §5.22, the copy of
-  /// the streets of #39), correct its validated tournées.
+  /// « Campagne »: end, reopen and start the CS's year (PLAN §5.22, the
+  /// copy of the streets of #39), correct its validated tournées.
   campaign,
 
   /// « Secteurs »: « + Nouveau secteur » in the CS, « Supprimer le
@@ -17,7 +17,9 @@ enum Permission {
   teams,
 
   /// « Rues »: the streets and communes of a secteur the admin is not a
-  /// member of (add, change, remove), and later the CS's Couverture.
+  /// member of (add, change, remove), the setup of the streets once the
+  /// year is ended (members' then refused, PLAN §5.22), and later the
+  /// CS's Couverture.
   streets,
 }
 
@@ -25,8 +27,8 @@ enum Permission {
 /// §5.23): written only by hand in the Firebase console, never by the app.
 /// Neither gives any power over a secteur: those come from [Permission]s.
 enum GlobalPermission {
-  /// Manage the admins (the Administrateurs screen) and « Rouvrir » a
-  /// year. Its holder is the « Super administrateur ».
+  /// Manage the admins (the Administrateurs screen). Its holder is the
+  /// « Super administrateur ».
   admins,
 
   /// Create a new centre de secours (with its first secteur).

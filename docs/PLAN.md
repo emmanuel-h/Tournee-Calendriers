@@ -2730,7 +2730,10 @@ end together, so no secteur is ever on another year than its CS.
   secteur of the CS: marks, tournées and dons are frozen (an open or unsent tournée is refused,
   5.16); members see « Campagne 2026 terminée » on Accueil and no « Commencer une tournée ».
   **The setup stays editable by admins** (streets, numbers, parts, buildings, secteurs): the
-  season between is when the CS is reorganised. « Démarrer 2027 » (only once ended) copies
+  season between is when the CS is reorganised. Members no longer change a street's setup then
+  (decided 2026-11-29): only an admin with « Rues » in the CS does. « Rouvrir 2026 » (an admin
+  with « Campagne », while 2027 has not started) undoes « Terminer »: marks, tournées and the
+  members' setup are open again. « Démarrer 2027 » (only once ended) copies
   that setup into 2027 for every secteur (5.10, #39) and opens marking; members get the snackbar.
   Cut off midway, « Démarrer » finishes what is left.
 - **Secteurs follow the CS:** a new secteur, from « + Nouveau secteur » on the CS page or from
@@ -2786,14 +2789,28 @@ end together, so no secteur is ever on another year than its CS.
     one campaign; `openCampaignEndedProvider` (presentation) tells whether the open secteur's
     year is ended, from the phone's copy first, for #40.
   - **Data:** `endedAt` (the server's time) and `endedBy` on `campaigns/{year}` (§6.2).
-  - **Rules:** an end by « Campagne », a reopening by the holder of `admins` with « Campagne »
-    in the CS; once ended no mark, tournée, correction or don, the setup still written;
-    « Démarrer » only once ended (§8.2 « The end of a year »).
-  - **Decided while building:** who may change the setup once ended stays as before (an active
-    member, or an admin with « Rues »): the rules have no way to tell a setup change made in
-    the season between from one made during it, and refusing members would need a screen. A
-    tournée already open on a phone when the year ends is refused at « Valider » and shows
-    refused in Collecte (5.16).
+  - **Rules:** an end and a reopening by « Campagne »; once ended no mark, tournée, correction
+    or don, and the setup written by admins with « Rues » only; « Démarrer » only once ended
+    (§8.2 « The end of a year »).
+  - **Decided while building:** a tournée already open on a phone when the year ends is refused
+    at « Valider » and shows refused in Collecte (5.16).
+- **Follow-up of #176 (decided with the user 2026-11-29, no screen):**
+  - **Once ended, only admins change the setup.** An active member may no longer add a street,
+    rename it, send it to the Corbeille, add, remove, restore, renumber or purge numbers,
+    change its part, fill its shape or lay a building out while the secteur's current campaign
+    is ended; an admin holding « Rues » in the CS still may (member or not). The rules refuse
+    it (`mayWriteStreets`, §8.2); the previous app (no notion of ended) passes unchanged on a
+    campaign not ended. In the app, `isStreetSetupOpen` (domain) and `streetSetupOpenProvider`
+    (presentation: open while the end is not known yet) stop the one setup write the app makes
+    on its own, a street's missing shape (`MissingShapes`). The 30-day purge of the Corbeille
+    runs at start before the end is known: on an ended year the rules refuse a member's purge
+    and the phone's copy comes back, harmless.
+  - **For #40:** hide the members' setup entries when the year is ended (✏ of a street, « RUES »
+    and « + Ajouter des rues », « Gérer l'immeuble », the Corbeille's « Restaurer » and
+    « Supprimer »), through `streetSetupOpenProvider` next to `canPrepareStreetsProvider`; until
+    then they show and the server refuses what they send.
+  - **Reopening is an admin power:** « Rouvrir 2026 » is for an admin with « Campagne » in the
+    CS while the next year has not started (the global `admins` is no longer needed).
 
 ### 5.23 Rôles et permissions (M12, to build before §5.22)
 
@@ -2805,8 +2822,8 @@ permission**.
 > 2026-11-17; overrides every `super` below). `admins/{uid}` = `{ name, addedAt, addedBy,
 > updatedAt, centres: { <centreKey>: [campaign, sectors, teams, streets] }, global: [...] }`.
 > `global` is written **only in the console**, never by the app, and holds at most two global
-> permissions: **`admins`** (the Administrateurs screen: add, change, remove admins; « Rouvrir »
-> a year, 5.22) and **`centres`** (create a new CS). No expiry. Everything else comes from
+> permissions: **`admins`** (the Administrateurs screen: add, change, remove admins) and
+> **`centres`** (create a new CS). No expiry. Everything else comes from
 > `centres`, the super admin's own included: holding `admins` gives **no** power over secteurs
 > (least privilege). The holder of `admins` may change any admin's `name` / `centres`, their own
 > `centres` included, but never anyone's `global`, and never removes or edits another document
@@ -2837,7 +2854,7 @@ permission**.
   never by the app, so nobody can be locked out from inside it. *Administrateur*: the permissions
   the super admin gave them, per CS. *Membre*: their secteur(s), as today (5.14).
 - **The four permissions**, per CS:
-  - **Campagne**: « Terminer » / « Démarrer » the CS's year (5.22, the #39 rules).
+  - **Campagne**: « Terminer » / « Rouvrir » / « Démarrer » the CS's year (5.22, the #39 rules).
   - **Secteurs**: « + Nouveau secteur » in that CS (the CS picked from a list, no free text),
     « Supprimer le secteur », « Nouveau code ».
   - **Équipes**: accept / refuse requests, « Retirer » a member, visit a secteur and « Rejoindre »
@@ -2899,8 +2916,9 @@ are refused at sync.
 - **Names stay readable** (decided: as today): any signed-in account may `get` an `admins/{uid}`,
   now with its name and CS; « · admin » stays visible to members. Said in the privacy text.
 - **« Supprimer le secteur »** stays with « Secteurs », after typing the secteur's number.
-- **Ending a year can be undone by the super admin** (« Rouvrir 2026 » on the CS page while the
-  next year has not started, #176 / #40); `endedBy` / `endedAt` record who ended it.
+- **Ending a year can be undone by an admin with « Campagne »** in the CS (« Rouvrir 2026 » on
+  the CS page while the next year has not started, #176 / #40; decided 2026-11-29, it was the
+  super admin's before); `endedBy` / `endedAt` record who ended it.
 - **Adding an admin:** get the identifier face to face or have the person read its last four
   characters; the screen shows it whole. A typo grants nobody anything.
 - **Audit:** `addedBy`, `updatedAt` on each admin document. (Cloud Audit Logs for Firestore data
@@ -4644,26 +4662,38 @@ Rules fixed in T2.4 (`firebase/firestore.rules`, emulator tests in `firebase/tes
   The year left is **frozen**: streets and tournées are written only in `currentCampaign` (marks,
   « numéros en plus », a tournée validated, a correction of #168), for members and admins alike;
   a copy into it, or into the current campaign, is refused. What the previous app writes on the
-  current campaign is unchanged. Measured in the emulator: 17 copies in one batch pass, 18 do not.
+  current campaign is unchanged. Measured in the emulator: 17 copies in one batch pass, 18 do not
+  (before #176; since its follow-up 16 pass, 17 do not, see « The end of a year »).
 - **The end of a year** (#176, 5.22; tests `firebase/test/campaigns.test.mjs` and the
   permission matrix). `campaigns/{year}` takes an `update` now, of `endedAt` and `endedBy` only:
   - **end** (`isCampaignEnd`): an admin with « Campagne » in the CS, on the current campaign,
     not ended yet, adds both, `endedAt` = `request.time` (the server's time, the end needs the
     network) and `endedBy` = the caller;
-  - **reopen** (`isCampaignReopening`): the holder of the global `admins` who also holds
-    « Campagne » in the CS (a global permission gives no power over a secteur alone) removes
-    both from the current campaign; once the next year has started, the year is no longer
-    current and stays frozen;
+  - **reopen** (`isCampaignReopening`): an admin with « Campagne » in the CS (decided
+    2026-11-29: no global permission needed) removes both from the current campaign; once the
+    next year has started, the year is no longer current and stays frozen;
   - a new secteur's first campaign may be created ended by its creator (`endedAt` =
     `request.time`, `endedBy` = the caller; the rules cannot read the CS's other secteurs, the
     app tells);
   - **once ended** (`isEnded`, one more document read): a mark is refused (a house whose layout
     does not change, a door, a building's own « repasser », a calendar more or less, an undo of
     a mark), and so are a tournée validated, corrected or its forgotten house settled; the setup
-    stays (a street added, renamed, to the Corbeille, numbers added, removed, restored,
-    renamed, purged, a part changed, a shape filled, a building laid out or back to a house,
-    whatever it writes of its own marks: it is to do itself). A house renumbered is written
-    whole and is not told from a mark: accepted (members and admins with « Rues » only).
+    stays, **for the admins with « Rues » in the CS only** (decided 2026-11-29,
+    `mayWriteStreets`): a street added, renamed, to the Corbeille, numbers added, removed,
+    restored, renamed, purged, a part changed, a shape filled, a building laid out or back to a
+    house (whatever it writes of its own marks: it is to do itself), and the secteur's entry in
+    `streetParts/{banId}` that follows them. An active member writes nothing to the streets of
+    an ended year, nor to that entry. A house renumbered is written whole and is not told from
+    a mark: accepted (admins with « Rues » only once ended). The communes of the secteur are
+    not part of a street's setup and stay as before.
+  - **cost** (`mayWriteStreets`): a member's write reads the campaign document (`isEnded`, the
+    same `get` the marks made already) and, only once the year is ended, `admins/{uid}`; an
+    admin's write as before. The member's case comes first, so a member's write while the
+    year runs reads no `admins/{uid}`; the year is checked before who writes, so a copy into
+    the next year (#39) reads no membership: 16 copies in one batch pass, 17 do not (measured
+    2026-11-29; #176's rules fitted 15 exactly), for the adapter's 15. The full writes of the
+    costliest houses pass for a member and for a member admin of an ended year (the dearest
+    path: the campaign, then the grants); tests in `streets.test.mjs` and `campaigns.test.mjs`.
   - **« Démarrer » needs the end**: `isNextCampaign` and `isCampaignStart` want the current
     campaign ended (the copies need the next campaign, so they follow). A campaign stored
     before #176 has no end: the previous app's marks, tournées and secteurs pass unchanged; its

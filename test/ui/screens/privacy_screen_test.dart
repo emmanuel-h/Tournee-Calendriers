@@ -57,6 +57,16 @@ void main() {
         'répondre.',
       ),
     );
+    // Ending a year keeps who ended it, and when (#176).
+    expect(
+      arb['privacyAccountBody'],
+      contains(
+        "Quand un administrateur termine l'année d'une campagne, "
+        "l'identifiant de son compte et la date sont enregistrés avec cette "
+        'année, lisibles par les membres du secteur et les administrateurs '
+        "de son centre de secours\u00a0; rouvrir l'année les efface.",
+      ),
+    );
     // French typography: a non-breaking space before « : ».
     expect(arb['privacyDataBody'], contains('secteur : les numéros'));
   });

@@ -158,4 +158,40 @@ void main() {
     expect(shapes.askedNames, ['Rue Pierre Morin', 'Rue de la Paix']);
     expect(streets[_paix.id]!.shape, _road);
   });
+
+  group('once the year is ended for the phone (PLAN §5.22)', () {
+    test('should ask for no shape while the setup is closed', () async {
+      missing = MissingShapes(
+        FillStreetShape(shapes, streets),
+        clock,
+        setupOpen: () => false,
+      );
+
+      await missing.fillAmong([_morin, _paix]);
+
+      expect(shapes.askedNames, isEmpty);
+      expect(streets[_morin.id]!.shape, StreetShape.none);
+    });
+
+    test('should stop at the street where the setup closes, and fill it '
+        'once open again', () async {
+      var open = true;
+      missing = MissingShapes(
+        FillStreetShape(shapes, streets),
+        clock,
+        setupOpen: () => open,
+      );
+      // The year ends while the first street's road is asked.
+      shapes.whileAsked = () async => open = false;
+
+      await missing.fillAmong([_morin, _paix]);
+      expect(shapes.askedNames, ['Rue Pierre Morin']);
+      expect(streets[_paix.id]!.shape, StreetShape.none);
+
+      open = true;
+      await missing.fillAmong([_morin, _paix]);
+      expect(shapes.askedNames, ['Rue Pierre Morin', 'Rue de la Paix']);
+      expect(streets[_paix.id]!.shape, _road);
+    });
+  });
 }

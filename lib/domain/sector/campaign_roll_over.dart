@@ -127,8 +127,8 @@ CentreEndRefusal? refusalToEnd(
   Ok(:final value) => value.year == year ? null : CentreEndRefusal.otherYear,
 };
 
-/// Why the super admin cannot reopen a year of a centre de secours
-/// (« Rouvrir 2026 », PLAN §5.22, §5.23).
+/// Why an admin with « Campagne » cannot reopen a year of a centre de
+/// secours (« Rouvrir 2026 », PLAN §5.22).
 enum CentreReopenRefusal {
   /// The centre has no secteur.
   noSector,
@@ -141,9 +141,9 @@ enum CentreReopenRefusal {
   notEnded,
 }
 
-/// Why the super admin cannot reopen [year] for the centre de secours
-/// whose secteurs work on [secteurs] (« Rouvrir 2026 »), or null when they
-/// can: the secteurs on [year] that have it ended are reopened (a
+/// Why an admin with « Campagne » cannot reopen [year] for the centre de
+/// secours whose secteurs work on [secteurs] (« Rouvrir 2026 »), or null
+/// when they can: the secteurs on [year] that have it ended are reopened (a
 /// « Terminer » cut off midway ended only some).
 CentreReopenRefusal? refusalToReopen(
   Iterable<CampaignState> secteurs,

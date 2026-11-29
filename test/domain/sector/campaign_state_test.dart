@@ -36,4 +36,30 @@ void main() {
       'CampaignState(2027)',
     );
   });
+
+  group('isStreetSetupOpen', () {
+    test('should open the setup to everyone who prepares while the year '
+        'runs', () {
+      expect(
+        isStreetSetupOpen(campaignEnded: false, holdsStreets: false),
+        isTrue,
+      );
+      expect(
+        isStreetSetupOpen(campaignEnded: false, holdsStreets: true),
+        isTrue,
+      );
+    });
+
+    test('should keep it to the admins with « Rues » once the year is '
+        'ended', () {
+      expect(
+        isStreetSetupOpen(campaignEnded: true, holdsStreets: true),
+        isTrue,
+      );
+      expect(
+        isStreetSetupOpen(campaignEnded: true, holdsStreets: false),
+        isFalse,
+      );
+    });
+  });
 }
