@@ -2744,6 +2744,28 @@ end together, so no secteur is ever on another year than its CS.
 - **Organise from the CS page:** add a gap street (or a part of it) to a secteur, move a street
   or its part to another secteur, change its part, remove it from its secteur; create a secteur.
   Editing inside one secteur stays on its Secteur screen.
+- **Couverture and organising, agreed with the user 2026-11-29** (mockups `Couverture`,
+  `CoverageGap`, `CoverageOverlap`, `CoverageOutside`, `CoverageStreets`, `CoverageStreetSheet`,
+  `EditMove`; #177, #178):
+  - Couverture: a card per commune (« 412 rues · 393 dans un secteur · 5 hors CS »), « ⚠ SANS
+    SECTEUR (n) » (three rows, then « Voir les n autres › »), each gap with a « + ▾ » button,
+    « ⚠ CHEVAUCHEMENTS (n) », then « Hors CS (n) › » and « Rues dans un secteur (n) › ».
+  - « + ▾ » on a gap: « + Ajouter au secteur 49 » per secteur of the CS, « Ajouter une partie… ›»
+    (« Partie de la rue », then the secteur), « Hors CS » (ne plus la signaler).
+  - An overlap opens one block per secteur holding the numbers: « Déplacer vers le secteur… ▸ »,
+    « Modifier la partie › », « Retirer du secteur 49 ».
+  - « Hors CS »: the streets set aside, « par Léa, le 12 déc. », each with « Rétablir ».
+  - « Rues dans un secteur »: a search field and the CS's streets grouped by secteur, each with a
+    ⋮ opening the same actions as an overlap for its one secteur.
+  - **Both places move a street (the user, 2026-11-29):** from « Rues dans un secteur » above,
+    and from the street's edit mode, a row « Déplacer vers un autre secteur… › » under « Partie
+    de la rue » (admins holding « Rues » in the CS), opening « Déplacer Rue des Lilas » (« Ses
+    numéros, ses immeubles et les marques de 2026 partent avec elle. », one row per other secteur,
+    « Connexion internet nécessaire. »).
+  - **Storage of « Hors CS » (the user, 2026-11-29):** a subcollection
+    `rescueCentres/{centreKey}/outside/{banId}` = `{ name, commune, setBy, setAt }`, read and
+    written only by admins holding « Rues » in that CS (not a field of the CS document, which
+    anyone signed in reads).
 - **Accepted risk (#39):** the houses inside a copied street are not checked one by one by the
   rules (admins only).
 - **Delivered in #176 (T6.4, no screen; the CS page and Accueil's line are #40):**
