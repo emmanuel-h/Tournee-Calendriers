@@ -117,8 +117,11 @@ and « Copier »; one sentence added to « Compte » in `PRIVACY.md` and Confide
 M6 replanned 2026-11-17 (PLAN §5.10, §5.22): a new campaign copies the setup only, no per-house history, the old
 year frozen, one past year with tournées kept and not shown. A centre de secours runs one year for all its secteurs,
 from a CS page in « Tous les secteurs » (Terminer, then Démarrer; Couverture; organise streets across secteurs).
-#38 (roll-over domain) and #39 (`RollOverSector`, `StartCampaign`; its rules deployed 2026-11-17, identical to `firestore.rules`; privacy sentence approved by the user) delivered and closed (2026-11-27); the user's `admins/{uid}` holds `global` and its CS grants (2026-11-27); next #176,
-then #40 (mockups approved 2026-11-17), #177, #178.
+#38 (roll-over domain) and #39 (`RollOverSector`, `StartCampaign`; its rules deployed 2026-11-17, identical to `firestore.rules`; privacy sentence approved by the user) delivered and closed (2026-11-27); the user's `admins/{uid}` holds `global` and its CS grants (2026-11-27).
+#176 delivered 2026-11-29 (no screen): « Terminer » marks each campaign `endedAt`/`endedBy`; once ended, marks, tournées and dons
+refused and only admins with « Rues » change the setup; « Démarrer » needs the end; an admin with « Campagne » reopens; rules
+deployed 2026-11-29 (identical to `firestore.rules`); privacy sentence drafted for the user's review. Couverture mockups approved
+2026-11-29 (Hors CS in `rescueCentres/{key}/outside/{banId}`). Next #40 (also hides members' setup once ended), #177, #178 (mockups approved 2026-11-17), #177, #178.
 M12 planned 2026-11-17 (PLAN §5.23, #179–#181), **before** the rest of M6; #179 delivered 2026-11-27 (released in 0.26.0), its rules deployed 2026-11-29 (identical to `firestore.rules`); #190 (a visiting admin sees « Gérer l'immeuble » only with « Rues », « Corriger » and « Ignorer » only with « Campagne ») closed 2026-11-29. Roles: a super admin (global `admins` in an access
 list, written in the console only; no power over secteurs from it) names admins in the app, each admin holding per CS some of four permissions (Campagne, Secteurs, Équipes, Rues); security analysis
 recorded in PLAN §5.23 « Security » (the super admin stays anonymous, set up in the console only, nothing in the app
