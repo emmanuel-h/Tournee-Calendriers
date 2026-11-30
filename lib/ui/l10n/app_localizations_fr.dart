@@ -1200,6 +1200,22 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.';
 
   @override
+  String get release0290Centre =>
+      'Page du centre de secours : « Terminer » l\'année pour tous ses secteurs, puis « Démarrer » la suivante.';
+
+  @override
+  String get release0290Ended =>
+      'Une fois l\'année terminée, plus de tournée ni de maison à marquer ; seuls les administrateurs modifient les rues.';
+
+  @override
+  String get release0290Coverage =>
+      '« Couverture » : les rues sans secteur, celles dans deux secteurs, et les rues « Hors CS ».';
+
+  @override
+  String get release0290Organise =>
+      'Ajouter, déplacer ou retirer une rue d\'un secteur depuis la page du centre ou la modification de la rue.';
+
+  @override
   String get release0280Centre =>
       '« Nouveau secteur » : le centre de secours se choisit dans une liste, et l\'année est celle du centre.';
 

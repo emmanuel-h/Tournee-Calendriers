@@ -1738,6 +1738,30 @@ abstract class AppLocalizations {
   /// **'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.'**
   String get release0250Building;
 
+  /// Line of Nouveautés for 0.29.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Page du centre de secours : « Terminer » l\'année pour tous ses secteurs, puis « Démarrer » la suivante.'**
+  String get release0290Centre;
+
+  /// Line of Nouveautés for 0.29.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une fois l\'année terminée, plus de tournée ni de maison à marquer ; seuls les administrateurs modifient les rues.'**
+  String get release0290Ended;
+
+  /// Line of Nouveautés for 0.29.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'« Couverture » : les rues sans secteur, celles dans deux secteurs, et les rues « Hors CS ».'**
+  String get release0290Coverage;
+
+  /// Line of Nouveautés for 0.29.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter, déplacer ou retirer une rue d\'un secteur depuis la page du centre ou la modification de la rue.'**
+  String get release0290Organise;
+
   /// Line of Nouveautés for 0.28.0.
   ///
   /// In fr, this message translates to:
