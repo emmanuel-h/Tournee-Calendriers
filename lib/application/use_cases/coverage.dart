@@ -10,6 +10,7 @@ import 'package:tournee_calendriers/domain/shared/commune.dart';
 import 'package:tournee_calendriers/domain/shared/insee_code.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/shared/same_items.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -34,25 +35,36 @@ enum CoverageFailure {
   notAllowed,
 }
 
-/// The Couverture read, and the admin who read it (« par vous » in the
-/// « Hors CS » list).
+/// The Couverture read, the admin who read it (« par vous » in the « Hors
+/// CS » list), and the CS's secteurs by number, which a gap is added to and
+/// a street moved to (#178).
 final class CoverageRead {
-  const CoverageRead({required this.coverage, required this.admin});
+  CoverageRead({
+    required this.coverage,
+    required this.admin,
+    List<SectorOverview> sectors = const [],
+  }) : sectors = List.unmodifiable(sectors);
 
   final CentreCoverage coverage;
   final MemberId admin;
+
+  /// Read-only.
+  final List<SectorOverview> sectors;
 
   @override
   bool operator ==(Object other) =>
       other is CoverageRead &&
       other.coverage == coverage &&
-      other.admin == admin;
+      other.admin == admin &&
+      sameItems(other.sectors, sectors);
 
   @override
-  int get hashCode => Object.hash(coverage, admin);
+  int get hashCode => Object.hash(coverage, admin, Object.hashAll(sectors));
 
   @override
-  String toString() => 'CoverageRead($coverage, ${admin.value})';
+  String toString() =>
+      'CoverageRead($coverage, ${admin.value}, '
+      '${sectors.map((sector) => sector.number.value).join(' ')})';
 }
 
 /// The Couverture of a centre de secours (PLAN §5.22): every BAN street of
@@ -105,6 +117,7 @@ final class ReadCoverage {
       _outside.of(centre.key),
     ).wait;
     final holdings = <BanStreetId, List<SectorHolding>>{};
+    final held = <HeldStreet>[];
     final communes = <InseeCode, Commune>{
       for (final sector in sectors)
         for (final commune in sector.communes) commune.inseeCode: commune,
@@ -117,6 +130,18 @@ final class ReadCoverage {
           return const Err(CoverageFailure.notAllowed);
         case Ok(:final value):
           for (final street in value) {
+            if (!street.isDeleted) {
+              held.add(
+                HeldStreet(
+                  sector: sectors[index].number,
+                  street: street.id,
+                  name: street.name,
+                  banId: street.banId,
+                  part: street.part,
+                  numberCount: street.houses.length,
+                ),
+              );
+            }
             if (_banIdHeld(street) case final banId?) {
               holdings
                   .putIfAbsent(banId, () => [])
@@ -169,8 +194,11 @@ final class ReadCoverage {
           holdings: holdings,
           numbers: numbers,
           outside: setAside,
+          held: held,
         ),
         admin: admin,
+        sectors: [...sectors]
+          ..sort((a, b) => a.number.value.compareTo(b.number.value)),
       ),
     );
   }

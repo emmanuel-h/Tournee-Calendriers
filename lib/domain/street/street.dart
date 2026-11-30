@@ -1182,6 +1182,72 @@ final class Street {
     );
   }
 
+  /// This street with [other], the same street of another secteur moved
+  /// here, joined into it, holding [part] (#178, PLAN §5.22): the two
+  /// parts as one (`StreetPart.joinedWith`). It keeps its own id, name,
+  /// commune, BAN id and shape, and comes out of the Corbeille.
+  ///
+  /// - The numbers of its own Corbeille that its part did not hold and
+  ///   [part] does come back, as [changePart] would bring them.
+  /// - Each house of [other] comes with its marks. A number both show
+  ///   keeps one house: the one with marks, or, both marked, the one
+  ///   changed last (its own when it cannot be told).
+  /// - A number [other] shows that this street has in its Corbeille is
+  ///   shown, as [other] has it. The numbers of [other]'s Corbeille come
+  ///   too, but those this street has already.
+  ///
+  /// Written whole, it makes no [StreetChange]: the move writes the
+  /// street's document at once (`CentreStreets.move`).
+  Street absorb(Street other, {required StreetPart part}) {
+    final shown = <HouseNumber, House>{
+      for (final house in houses) house.number: house,
+    };
+    final removed = <HouseNumber, RemovedHouse>{};
+    for (final back in removedHouses) {
+      if (!this.part.holds(back.number) && part.holds(back.number)) {
+        shown[back.number] = back.house;
+      } else {
+        removed[back.number] = back;
+      }
+    }
+    for (final house in other.houses) {
+      final mine = shown[house.number];
+      if (mine == null) {
+        removed.remove(house.number);
+        shown[house.number] = house;
+      } else if (_isMarkedLater(house, than: mine)) {
+        shown[house.number] = house;
+      }
+    }
+    for (final back in other.removedHouses) {
+      if (!shown.containsKey(back.number)) {
+        removed.putIfAbsent(back.number, () => back);
+      }
+    }
+    return Street._(
+      id: id,
+      name: name,
+      commune: commune,
+      banId: banId,
+      shape: shape,
+      part: part,
+      houses: _sortedHouses(shown.values),
+      removedHouses: _sortedRemoved(removed.values),
+      deletion: null,
+    );
+  }
+
+  /// Whether [theirs] wins over [mine], both of one number: it has marks
+  /// and [mine] none, or both have and [theirs] was changed after.
+  static bool _isMarkedLater(House theirs, {required House than}) {
+    if (!theirs.hasMarks) return false;
+    if (!than.hasMarks) return true;
+    final theirTime = theirs.lastChange?.at;
+    final myTime = than.lastChange?.at;
+    if (theirTime == null) return false;
+    return myTime == null || theirTime.isAfter(myTime);
+  }
+
   /// This street as the next campaign starts it (PLAN §5.10), or null
   /// when it is in the Corbeille: a deleted street is not carried over.
   ///

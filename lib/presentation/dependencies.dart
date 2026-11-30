@@ -17,6 +17,7 @@ import 'package:tournee_calendriers/application/ports/address_directory.dart';
 import 'package:tournee_calendriers/application/ports/admin_directory.dart';
 import 'package:tournee_calendriers/application/ports/admin_status.dart';
 import 'package:tournee_calendriers/application/ports/campaign_store.dart';
+import 'package:tournee_calendriers/application/ports/centre_streets.dart';
 import 'package:tournee_calendriers/application/ports/clock.dart';
 import 'package:tournee_calendriers/application/ports/commune_search.dart';
 import 'package:tournee_calendriers/application/ports/id_generator.dart';
@@ -69,6 +70,7 @@ import 'package:tournee_calendriers/application/use_cases/observe_offline.dart';
 import 'package:tournee_calendriers/application/use_cases/observe_pending_sync.dart';
 import 'package:tournee_calendriers/application/use_cases/observe_street.dart';
 import 'package:tournee_calendriers/application/use_cases/observe_streets.dart';
+import 'package:tournee_calendriers/application/use_cases/organise_centre.dart';
 import 'package:tournee_calendriers/application/use_cases/phone_settings.dart';
 import 'package:tournee_calendriers/application/use_cases/purge_corbeille.dart';
 import 'package:tournee_calendriers/application/use_cases/read_other_sector_parts.dart';
@@ -182,6 +184,12 @@ final campaignStoreProvider = Provider<CampaignStore>(
 /// The streets an admin set aside for a CS (« Hors CS », PLAN §5.22).
 final outsideStreetsProvider = Provider<OutsideStreets>(
   (ref) => _unbound('OutsideStreets'),
+);
+
+/// The streets of any secteur of a CS on the server, for an admin with
+/// « Rues » organising it (PLAN §5.22, #178).
+final centreStreetsProvider = Provider<CentreStreets>(
+  (ref) => _unbound('CentreStreets'),
 );
 
 /// The streets of a secteur as the server has them, for its download
@@ -627,6 +635,51 @@ final setStreetOutsideProvider = Provider(
 );
 final restoreOutsideStreetProvider = Provider(
   (ref) => RestoreOutsideStreet(ref.watch(outsideStreetsProvider)),
+);
+
+/// Organising a CS (PLAN §5.22, #178): a gap added to a secteur, a street
+/// moved, its part changed, removed from its secteur.
+final addStreetToSectorProvider = Provider(
+  (ref) => AddStreetToSector(
+    ref.watch(addressDirectoryProvider),
+    ref.watch(centreStreetsProvider),
+    ref.watch(idGeneratorProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(clockProvider),
+  ),
+);
+final moveStreetProvider = Provider(
+  (ref) => MoveStreet(
+    ref.watch(addressDirectoryProvider),
+    ref.watch(centreStreetsProvider),
+  ),
+);
+final removeStreetFromSectorProvider = Provider(
+  (ref) => RemoveStreetFromSector(
+    ref.watch(centreStreetsProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(clockProvider),
+  ),
+);
+final readSectorStreetPartChoiceProvider = Provider(
+  (ref) => ReadSectorStreetPartChoice(
+    ref.watch(centreStreetsProvider),
+    ref.watch(addressDirectoryProvider),
+  ),
+);
+final changeSectorStreetPartProvider = Provider(
+  (ref) => ChangeSectorStreetPart(
+    ref.watch(centreStreetsProvider),
+    ref.watch(addressDirectoryProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(clockProvider),
+  ),
+);
+final listMoveTargetsProvider = Provider(
+  (ref) => ListMoveTargets(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+  ),
 );
 final rollOverSectorProvider = Provider(
   (ref) => RollOverSector(ref.watch(campaignStoreProvider)),

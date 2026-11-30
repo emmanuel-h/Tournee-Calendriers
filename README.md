@@ -100,7 +100,12 @@ Start screen:
   « Secteurs ») with the centre picked. With « Rues », its COUVERTURE: the BAN streets of the
   communes its secteurs use, « 14 rues sans secteur » and « 2 chevauchements » (numbers in two
   secteurs), opening the Couverture, where a gap can be set aside « Hors CS » and put back
-  with « Rétablir ». Once the year is ended, Accueil says « Campagne 2026
+  with « Rétablir », or added to a secteur (whole or a part); an overlap, and each street of
+  « Rues dans un secteur » (searched, by secteur), can be moved to another secteur with its
+  numbers, buildings and this year's marks (joined into the same street when that secteur
+  holds another part of it), given another part, or removed to its secteur's Corbeille. An
+  admin with « Rues » also moves a street from its edit mode (« Déplacer vers un autre
+  secteur… »). Once the year is ended, Accueil says « Campagne 2026
   terminée » with no « Commencer une tournée », no house can be marked, and only an admin with
   « Rues » still sees ✏, « + Ajouter des rues », « Gérer l'immeuble » and « Restaurer »; each
   phone says « La campagne 2027 a commencé. » once it follows the new year.

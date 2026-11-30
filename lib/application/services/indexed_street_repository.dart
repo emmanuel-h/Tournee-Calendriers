@@ -74,23 +74,7 @@ final class IndexedStreetRepository implements StreetRepository {
     await _streets.save(street, change);
     final banId = street.banId;
     if (banId == null) return;
-    // Exhaustive, without `default`: a new kind of change must say here
-    // whether it changes what the secteur holds. True: it holds its part
-    // now; false: none of it; null: nothing changed.
-    final holds = switch (change) {
-      StreetPartChanged() || StreetRestored() => true,
-      StreetDeleted() => false,
-      HouseChange() ||
-      DwellingChange() ||
-      StreetShapeFilled() ||
-      NumbersAdded() ||
-      NumberRemoved() ||
-      NumberRestored() ||
-      NumbersPurged() ||
-      StreetRenamed() ||
-      HouseReverted() ||
-      DwellingReverted() => null,
-    };
+    final holds = holdsAfter(change);
     switch (holds) {
       case true:
         _hold(banId, street);
@@ -117,3 +101,26 @@ final class IndexedStreetRepository implements StreetRepository {
   void _release(BanStreetId banId) =>
       _report('index release ${banId.value}', _index.release(banId));
 }
+
+/// What [change] means for the shared index of who holds which part of a
+/// BAN street (PLAN §5.15): true when the secteur holds the street's part
+/// after it (a part changed, a street restored), false when it holds none
+/// of it (sent to the Corbeille), null when it changes nothing there. Also
+/// what an admin's writes to another secteur say (`CentreStreets`, #178).
+///
+/// Exhaustive, without `default`: a new kind of change must say here
+/// whether it changes what the secteur holds.
+bool? holdsAfter(StreetChange change) => switch (change) {
+  StreetPartChanged() || StreetRestored() => true,
+  StreetDeleted() => false,
+  HouseChange() ||
+  DwellingChange() ||
+  StreetShapeFilled() ||
+  NumbersAdded() ||
+  NumberRemoved() ||
+  NumberRestored() ||
+  NumbersPurged() ||
+  StreetRenamed() ||
+  HouseReverted() ||
+  DwellingReverted() => null,
+};

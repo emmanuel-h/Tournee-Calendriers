@@ -59,11 +59,29 @@ CentreCoverage _coverage({
   Map<BanStreetId, List<SectorHolding>> holdings = const {},
   Map<BanStreetId, List<HouseNumber>> numbers = const {},
   List<OutsideStreet> outside = const [],
+  List<HeldStreet> held = const [],
 }) => CentreCoverage(
   communes: [_villefrancheStreets(streets)],
   holdings: holdings,
   numbers: numbers,
   outside: outside,
+  held: held,
+);
+
+HeldStreet _held(
+  int sector,
+  String id,
+  String name, {
+  BanStreetId? banId,
+  StreetPart held = StreetPart.whole,
+  int count = 12,
+}) => HeldStreet(
+  sector: _sector(sector),
+  street: StreetId(id),
+  name: _name(name),
+  banId: banId,
+  part: held,
+  numberCount: count,
 );
 
 void main() {
@@ -722,6 +740,197 @@ void main() {
       coverage.gaps.single.numbers,
       SomeNumbersGap(NumberSpan.of([_n('4')])!),
     );
+  });
+
+  group('partOf', () {
+    test('should be the whole street for a street no secteur holds', () {
+      final coverage = _coverage(
+        streets: [_street(_pasteur, 'Rue Pasteur', 22)],
+      );
+
+      expect(coverage.partOf(coverage.gaps.single), StreetPart.whole);
+    });
+
+    test('should be the numbers no secteur holds, side by side', () {
+      final coverage = _coverage(
+        streets: [_street(_gambetta, 'Rue Gambetta', 8)],
+        holdings: {
+          _gambetta: [
+            _holding(49, odd: _range(1, 29)),
+            _holding(50, odd: SidePart.none, even: SidePart.none),
+          ],
+        },
+        numbers: {
+          _gambetta: _numbers([1, 29, 31, 33, 45, 2, 4]),
+        },
+      );
+
+      expect(
+        coverage.partOf(coverage.gaps.single),
+        part(odd: _range(31, 45), even: SidePart.none),
+      );
+    });
+
+    test('should be what is left of a street a secteur holds by side', () {
+      final coverage = _coverage(
+        streets: [_street(_gambetta, 'Rue Gambetta', 4)],
+        holdings: {
+          _gambetta: [_holding(49, even: SidePart.none)],
+        },
+        numbers: {
+          _gambetta: _numbers([1, 3, 2, 4]),
+        },
+      );
+
+      expect(
+        coverage.partOf(coverage.gaps.single),
+        part(odd: SidePart.none, even: SidePart.all),
+      );
+    });
+  });
+
+  group('held', () {
+    test('should list the streets held by secteur number, then by name', () {
+      final coverage = _coverage(
+        streets: const [],
+        held: [
+          _held(50, 'b', 'Rue Nationale'),
+          _held(49, 'c', 'Rue Paul Bert'),
+          _held(49, 'd', 'Rue des Lilas'),
+          _held(49, 'e', 'Avenue de la Libération'),
+        ],
+      );
+
+      expect(
+        [
+          for (final street in coverage.held)
+            '${street.sector.value} ${street.name.text}',
+        ],
+        [
+          '49 Avenue de la Libération',
+          '49 Rue des Lilas',
+          '49 Rue Paul Bert',
+          '50 Rue Nationale',
+        ],
+      );
+    });
+
+    test('should give the streets of one BAN street', () {
+      final coverage = _coverage(
+        streets: const [],
+        held: [
+          _held(50, 'a', 'Rue Nationale', banId: _nationale),
+          _held(49, 'b', 'Rue Pasteur', banId: _pasteur),
+          _held(49, 'c', 'Rue Nationale', banId: _nationale),
+          _held(51, 'd', 'Rue Nationale'),
+        ],
+      );
+
+      expect(
+        [for (final street in coverage.heldOf(_nationale)) street.street.value],
+        ['c', 'a'],
+      );
+    });
+
+    test('should be kept when a street is set aside or put back', () {
+      final coverage = _coverage(
+        streets: [_street(_pasteur, 'Rue Pasteur', 22)],
+        held: [_held(49, 'a', 'Rue des Lilas')],
+      );
+      final aside = coverage.setAside(_outside(_pasteur, 'Rue Pasteur'));
+
+      expect(aside.held, coverage.held);
+      expect(aside.restore(_pasteur).held, coverage.held);
+    });
+
+    test('should tell coverages apart by their streets held', () {
+      CentreCoverage withHeld(int count) => _coverage(
+        streets: const [],
+        held: [_held(49, 'a', 'Rue des Lilas', count: count)],
+      );
+
+      expect(withHeld(3), withHeld(3));
+      expect(withHeld(3).hashCode, withHeld(3).hashCode);
+      expect(withHeld(3), isNot(withHeld(4)));
+    });
+
+    test('should be told by value', () {
+      final street = _held(
+        49,
+        'a',
+        'Rue des Lilas',
+        banId: _pasteur,
+        held: part(odd: _range(1, 57), even: SidePart.none),
+        count: 29,
+      );
+
+      expect(street.sector, _sector(49));
+      expect(street.street, StreetId('a'));
+      expect(street.name, _name('Rue des Lilas'));
+      expect(street.banId, _pasteur);
+      expect(street.numberCount, 29);
+      expect(
+        street,
+        _held(
+          49,
+          'a',
+          'Rue des Lilas',
+          banId: _pasteur,
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 29,
+        ),
+      );
+      for (final other in [
+        _held(
+          50,
+          'a',
+          'Rue des Lilas',
+          banId: _pasteur,
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 29,
+        ),
+        _held(
+          49,
+          'b',
+          'Rue des Lilas',
+          banId: _pasteur,
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 29,
+        ),
+        _held(
+          49,
+          'a',
+          'Rue Pasteur',
+          banId: _pasteur,
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 29,
+        ),
+        _held(
+          49,
+          'a',
+          'Rue des Lilas',
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 29,
+        ),
+        _held(49, 'a', 'Rue des Lilas', banId: _pasteur, count: 29),
+        _held(
+          49,
+          'a',
+          'Rue des Lilas',
+          banId: _pasteur,
+          held: part(odd: _range(1, 57), even: SidePart.none),
+          count: 28,
+        ),
+      ]) {
+        expect(street, isNot(other));
+      }
+      expect(street.hashCode, street.hashCode);
+      expect(
+        street.toString(),
+        'HeldStreet(49, a, Rue des Lilas, 69264_0100, 1–57 none, 29)',
+      );
+      expect(_held(49, 'a', 'Rue des Lilas').toString(), contains(', -, '));
+    });
   });
 }
 

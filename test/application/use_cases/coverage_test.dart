@@ -219,6 +219,54 @@ void main() {
       ]);
     });
 
+    test('should give the secteurs of the CS by number, and every street '
+        'they hold out of the Corbeille', () async {
+      directory.overviews = [
+        _overview('t50', 50),
+        _overview('t49', 49, communes: [_villefranche]),
+      ];
+
+      final answer = valueOf(await read());
+
+      expect(
+        [for (final sector in answer.sectors) sector.id.value],
+        ['t49', 't50'],
+      );
+      expect(answer.coverage.held, [
+        HeldStreet(
+          sector: _sector(49),
+          street: StreetId('chemin'),
+          name: _name('Chemin du Lavoir'),
+          part: StreetPart.whole,
+          numberCount: 1,
+        ),
+        HeldStreet(
+          sector: _sector(49),
+          street: StreetId('gambetta'),
+          name: _name('Rue Gambetta'),
+          banId: _gambetta,
+          part: part(odd: valueOf(SidePart.range(1, 29)), even: SidePart.all),
+          numberCount: 1,
+        ),
+        HeldStreet(
+          sector: _sector(49),
+          street: StreetId('nationale-49'),
+          name: _name('Rue Nationale'),
+          banId: _nationale,
+          part: StreetPart.whole,
+          numberCount: 1,
+        ),
+        HeldStreet(
+          sector: _sector(50),
+          street: StreetId('nationale-50'),
+          name: _name('Rue Nationale'),
+          banId: _nationale,
+          part: StreetPart.whole,
+          numberCount: 1,
+        ),
+      ]);
+    });
+
     test('should ask the secteurs of the CS only, each in its year, as the '
         'admin on the phone', () async {
       await read();
@@ -436,7 +484,41 @@ void main() {
       );
       expect(read, isNot(CoverageRead(coverage: coverage(3), admin: samId)));
       expect(read, isNot(CoverageRead(coverage: coverage(2), admin: leaId)));
-      expect(read.toString(), endsWith(', uid-sam)'));
+      expect(read.toString(), endsWith(', uid-sam, )'));
+    });
+
+    test('should compare by secteurs too', () {
+      final coverage = CentreCoverage(
+        communes: const [],
+        holdings: const {},
+        numbers: const {},
+        outside: const [],
+      );
+      final read = CoverageRead(
+        coverage: coverage,
+        admin: samId,
+        sectors: [_overview('t49', 49), _overview('t50', 50)],
+      );
+
+      expect(
+        read,
+        CoverageRead(
+          coverage: coverage,
+          admin: samId,
+          sectors: [_overview('t49', 49), _overview('t50', 50)],
+        ),
+      );
+      expect(
+        read,
+        isNot(
+          CoverageRead(
+            coverage: coverage,
+            admin: samId,
+            sectors: [_overview('t49', 49)],
+          ),
+        ),
+      );
+      expect(read.toString(), endsWith(', uid-sam, 49 50)'));
     });
   });
 

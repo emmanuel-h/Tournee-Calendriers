@@ -14,7 +14,7 @@ local.properties
 # Flutter / Dart build output
 .dart_tool/
 build/
-coverage/
+/coverage/
 .flutter-plugins
 .flutter-plugins-dependencies
 

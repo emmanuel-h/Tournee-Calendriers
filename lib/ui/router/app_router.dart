@@ -22,6 +22,7 @@ import 'package:tournee_calendriers/ui/screens/come_backs/come_backs_screen.dart
 import 'package:tournee_calendriers/ui/screens/component_gallery_screen.dart';
 import 'package:tournee_calendriers/ui/screens/corbeille/corbeille_screen.dart';
 import 'package:tournee_calendriers/ui/screens/coverage/coverage_screen.dart';
+import 'package:tournee_calendriers/ui/screens/coverage/coverage_streets_screen.dart';
 import 'package:tournee_calendriers/ui/screens/coverage/outside_screen.dart';
 import 'package:tournee_calendriers/ui/screens/edit_street/edit_street_screen.dart';
 import 'package:tournee_calendriers/ui/screens/home/start_or_home.dart';
@@ -167,6 +168,13 @@ GoRouter buildAppRouter({
           state.extra is RescueCentre ? null : AppRoutes.allSectors,
       builder: (context, state) =>
           OutsideScreen(centre: state.extra! as RescueCentre),
+    ),
+    GoRoute(
+      path: AppRoutes.coverageStreets,
+      redirect: (context, state) =>
+          state.extra is RescueCentre ? null : AppRoutes.allSectors,
+      builder: (context, state) =>
+          CoverageStreetsScreen(centre: state.extra! as RescueCentre),
     ),
     GoRoute(
       path: AppRoutes.settings,

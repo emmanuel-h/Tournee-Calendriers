@@ -5918,6 +5918,198 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Calcul de la couverture…'**
   String get centreCoverageLoading;
+
+  /// Row of the sheet of a gap (CoverageGap mockup): the street goes to that secteur, the numbers no secteur holds.
+  ///
+  /// In fr, this message translates to:
+  /// **'+ Ajouter au secteur {number}'**
+  String coverageAddTo(int number);
+
+  /// Row of the sheet of a gap: « Partie de la rue », then the secteur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter une partie…'**
+  String get coverageAddPart;
+
+  /// Under « Ajouter une partie… ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Choisir les numéros, puis le secteur'**
+  String get coverageAddPartDetail;
+
+  /// Under the street's name in the sheet asking which secteur the part chosen goes to.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter {part}'**
+  String coverageAddPartSheet(String part);
+
+  /// Under the street's name in the sheet of an overlap (CoverageOverlap mockup), after an amber « ! ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{numbers} dans {count, plural, =2{deux secteurs} other{{count} secteurs}}'**
+  String coverageOverlapSubtitle(String numbers, int count);
+
+  /// What a secteur holds of a street: a block's header in the sheet of an overlap, the subtitle of the sheet of a street of « Rues dans un secteur ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Secteur {number} · {part}'**
+  String coverageHolding(int number, String part);
+
+  /// Row of the sheet of an overlap or of a street: shows the other secteurs of the CS under it.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacer vers le secteur…'**
+  String get coverageMoveTo;
+
+  /// Screen-reader name of a secteur under « Déplacer vers le secteur… ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacer vers le secteur {number}'**
+  String coverageMoveToSemantics(int number);
+
+  /// Row of the sheet of an overlap or of a street: opens « Partie de la rue ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Modifier la partie'**
+  String get coverageChangePart;
+
+  /// Row of the sheet of an overlap or of a street: the street goes to that secteur's Corbeille.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer du secteur {number}'**
+  String coverageRemoveFrom(int number);
+
+  /// Title of the confirmation of « Retirer du secteur 49 ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer {street} du secteur {number} ?'**
+  String coverageRemoveTitle(String street, int number);
+
+  /// Text of the confirmation of « Retirer du secteur 49 » (decided with the user 2026-11-30).
+  ///
+  /// In fr, this message translates to:
+  /// **'Elle part dans la Corbeille du secteur {number} (30 jours) et redevient « sans secteur » dans Couverture.'**
+  String coverageRemoveBody(int number);
+
+  /// Button of the confirmation of « Retirer du secteur 49 ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer'**
+  String get coverageRemoveOk;
+
+  /// Row of the Couverture opening « Rues dans un secteur ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Rues dans un secteur ({count})'**
+  String coverageHeldRow(int count);
+
+  /// Under « Rues dans un secteur (393) ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacer, modifier la partie, retirer'**
+  String get coverageHeldRowDetail;
+
+  /// Title of the streets the CS's secteurs hold (CoverageStreets mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Rues dans un secteur'**
+  String get coverageHeldTitle;
+
+  /// Hint of the search field of « Rues dans un secteur ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Chercher une rue'**
+  String get coverageHeldSearch;
+
+  /// Header of a secteur's streets in « Rues dans un secteur » (shown in capitals).
+  ///
+  /// In fr, this message translates to:
+  /// **'Secteur {number} ({count})'**
+  String coverageHeldGroup(int number, int count);
+
+  /// « Rues dans un secteur » when no street matches the search, or none is held.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune rue ne correspond.'**
+  String get coverageHeldNone;
+
+  /// Screen-reader name of the ⋮ of a street of « Rues dans un secteur ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Que faire de {street}'**
+  String coverageStreetActions(String street);
+
+  /// Snackbar once a gap was added to a secteur.
+  ///
+  /// In fr, this message translates to:
+  /// **'{street} ajoutée au secteur {number}.'**
+  String coverageAdded(String street, int number);
+
+  /// Snackbar once a street was moved to another secteur.
+  ///
+  /// In fr, this message translates to:
+  /// **'{street} déplacée vers le secteur {number}.'**
+  String coverageMoved(String street, int number);
+
+  /// Snackbar once a street was sent to its secteur's Corbeille.
+  ///
+  /// In fr, this message translates to:
+  /// **'{street} retirée du secteur {number}.'**
+  String coverageRemoved(String street, int number);
+
+  /// Snackbar when the secteur holds another part of the street that the one added or moved does not join into one part (decided with the user 2026-11-30).
+  ///
+  /// In fr, this message translates to:
+  /// **'Le secteur {number} a déjà cette rue : modifiez sa partie.'**
+  String coverageAlreadyHeld(int number);
+
+  /// Snackbar when the street is no longer where the Couverture showed it.
+  ///
+  /// In fr, this message translates to:
+  /// **'La rue a changé entre-temps : la couverture est à jour.'**
+  String get coverageGone;
+
+  /// Row of edit mode under « Partie de la rue », for an admin holding « Rues » in the CS (EditMove mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacer vers un autre secteur…'**
+  String get editMoveRow;
+
+  /// Title of the sheet moving a street to another secteur (EditMove mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Déplacer {street}'**
+  String editMoveTitle(String street);
+
+  /// Under « Déplacer Rue des Lilas ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Ses numéros, ses immeubles et les marques de {year} partent avec elle.'**
+  String editMoveBody(int year);
+
+  /// A row of the sheet moving a street.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vers le secteur {number}'**
+  String editMoveTo(int number);
+
+  /// At the bottom of the sheet moving a street.
+  ///
+  /// In fr, this message translates to:
+  /// **'Connexion internet nécessaire.'**
+  String get editMoveNetwork;
+
+  /// The sheet moving a street when the CS has no other secteur.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le centre de secours n\'a pas d\'autre secteur.'**
+  String get editMoveNone;
+
+  /// The sheet moving a street, or a snackbar, when the street or its secteur is no longer where it was.
+  ///
+  /// In fr, this message translates to:
+  /// **'La rue ou son secteur a changé entre-temps.'**
+  String get editMoveGone;
 }
 
 class _AppLocalizationsDelegate

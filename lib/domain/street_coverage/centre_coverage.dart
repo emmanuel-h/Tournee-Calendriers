@@ -36,6 +36,54 @@ final class SectorHolding {
       '${part.even})';
 }
 
+/// A street a secteur of the CS holds, as « Rues dans un secteur » lists it
+/// and the actions of an overlap name it (#178, PLAN §5.22): « Rue des
+/// Lilas » over « Impairs 1–57 · pairs 2–30 », or « Toute la rue · 58
+/// numéros ». An immutable value.
+final class HeldStreet {
+  const HeldStreet({
+    required this.sector,
+    required this.street,
+    required this.name,
+    required this.part,
+    required this.numberCount,
+    this.banId,
+  });
+
+  /// The secteur holding it.
+  final SectorNumber sector;
+
+  /// The street in that secteur.
+  final StreetId street;
+  final StreetName name;
+
+  /// The street in the BAN; null for a street typed in by hand.
+  final BanStreetId? banId;
+  final StreetPart part;
+
+  /// How many numbers it shows (out of the Corbeille).
+  final int numberCount;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HeldStreet &&
+      other.sector == sector &&
+      other.street == street &&
+      other.name == name &&
+      other.banId == banId &&
+      other.part == part &&
+      other.numberCount == numberCount;
+
+  @override
+  int get hashCode =>
+      Object.hash(sector, street, name, banId, part, numberCount);
+
+  @override
+  String toString() =>
+      'HeldStreet(${sector.value}, ${street.value}, ${name.text}, '
+      '${banId?.value ?? '-'}, ${part.odd} ${part.even}, $numberCount)';
+}
+
 /// A street of a commune as the BAN lists it: enough for the Couverture
 /// to count it and name it. Its numbers are asked only when a secteur
 /// holds part of it (see [CentreCoverage.needsNumbers]).
@@ -251,11 +299,15 @@ final class CentreCoverage {
   ///
   /// A secteur holding nothing of a street (« Rien ») holds no number of
   /// it; one listed twice for a street counts once.
+  ///
+  /// [held] is every street the secteurs hold, typed by hand ones included:
+  /// « Rues dans un secteur » and the actions of an overlap (#178).
   factory CentreCoverage({
     required List<CommuneStreetList> communes,
     required Map<BanStreetId, List<SectorHolding>> holdings,
     required Map<BanStreetId, List<HouseNumber>> numbers,
     required List<OutsideStreet> outside,
+    List<HeldStreet> held = const [],
   }) {
     final sortedCommunes = [...communes]
       ..sort((a, b) => compareFrench(a.commune.name, b.commune.name));
@@ -338,6 +390,13 @@ final class CentreCoverage {
       gaps: gaps,
       overlaps: overlaps,
       outside: sortedOutside,
+      held: [...held]
+        ..sort((a, b) {
+          final bySector = a.sector.value.compareTo(b.sector.value);
+          return bySector != 0
+              ? bySector
+              : compareFrench(a.name.text, b.name.text);
+        }),
     );
   }
 
@@ -347,10 +406,12 @@ final class CentreCoverage {
     required List<CoverageGap> gaps,
     required List<CoverageOverlap> overlaps,
     required List<OutsideStreet> outside,
+    required List<HeldStreet> held,
   }) : communes = List.unmodifiable(communes),
        gaps = List.unmodifiable(gaps),
        overlaps = List.unmodifiable(overlaps),
-       outside = List.unmodifiable(outside);
+       outside = List.unmodifiable(outside),
+       held = List.unmodifiable(held);
 
   /// Whether the numbers of a street held by [holdings] must be asked from
   /// the BAN: a street no secteur holds is a gap whole, and one a single
@@ -376,7 +437,39 @@ final class CentreCoverage {
   /// The streets set aside, the latest first. Read-only.
   final List<OutsideStreet> outside;
 
+  /// Every street the secteurs hold, by secteur number then by name
+  /// (« Rues dans un secteur »). Read-only.
+  final List<HeldStreet> held;
+
   final _Inputs _inputs;
+
+  /// The streets of the BAN street [street] the secteurs hold, by secteur
+  /// number: one block each in the sheet of an overlap (#178).
+  List<HeldStreet> heldOf(BanStreetId street) => [
+    for (final kept in held)
+      if (kept.banId == street) kept,
+  ];
+
+  /// The part of [gap]'s street that no secteur holds, as it is added to a
+  /// secteur (« + Ajouter au secteur 49 », #178): the whole street for a
+  /// street no secteur holds, otherwise the smallest part holding the
+  /// numbers of the gap (`StreetPart.covering`), which may hold numbers of
+  /// a secteur left between them.
+  StreetPart partOf(CoverageGap gap) {
+    switch (gap.numbers) {
+      case WholeStreetGap():
+        return StreetPart.whole;
+      case SomeNumbersGap():
+        final numbers = _inputs.numbers[gap.street] ?? const <HouseNumber>[];
+        final holdings = _holdingsOf(_inputs.holdings[gap.street] ?? const []);
+        return StreetPart.covering(
+          numbers.where(
+            (number) => !holdings.any((holding) => holding.part.holds(number)),
+          ),
+          among: numbers,
+        );
+    }
+  }
 
   /// The Couverture once [street] is set aside (« Hors CS »): it replaces
   /// an entry of the same street.
@@ -384,6 +477,7 @@ final class CentreCoverage {
     communes: _inputs.communes,
     holdings: _inputs.holdings,
     numbers: _inputs.numbers,
+    held: held,
     outside: [
       for (final kept in outside)
         if (kept.id != street.id) kept,
@@ -397,6 +491,7 @@ final class CentreCoverage {
     communes: _inputs.communes,
     holdings: _inputs.holdings,
     numbers: _inputs.numbers,
+    held: held,
     outside: [
       for (final kept in outside)
         if (kept.id != street) kept,
@@ -463,7 +558,8 @@ final class CentreCoverage {
       sameItems(other.communes, communes) &&
       sameItems(other.gaps, gaps) &&
       sameItems(other.overlaps, overlaps) &&
-      sameItems(other.outside, outside);
+      sameItems(other.outside, outside) &&
+      sameItems(other.held, held);
 
   @override
   int get hashCode => Object.hash(
@@ -471,10 +567,12 @@ final class CentreCoverage {
     Object.hashAll(gaps),
     Object.hashAll(overlaps),
     Object.hashAll(outside),
+    Object.hashAll(held),
   );
 
   @override
-  String toString() => 'CentreCoverage($communes, $gaps, $overlaps, $outside)';
+  String toString() =>
+      'CentreCoverage($communes, $gaps, $overlaps, $outside, $held)';
 }
 
 /// What a [CentreCoverage] is computed from, kept to compute it again.

@@ -4352,4 +4352,143 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get centreCoverageLoading => 'Calcul de la couverture…';
+
+  @override
+  String coverageAddTo(int number) {
+    return '+ Ajouter au secteur $number';
+  }
+
+  @override
+  String get coverageAddPart => 'Ajouter une partie…';
+
+  @override
+  String get coverageAddPartDetail => 'Choisir les numéros, puis le secteur';
+
+  @override
+  String coverageAddPartSheet(String part) {
+    return 'Ajouter $part';
+  }
+
+  @override
+  String coverageOverlapSubtitle(String numbers, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count secteurs',
+      two: 'deux secteurs',
+    );
+    return '$numbers dans $_temp0';
+  }
+
+  @override
+  String coverageHolding(int number, String part) {
+    return 'Secteur $number · $part';
+  }
+
+  @override
+  String get coverageMoveTo => 'Déplacer vers le secteur…';
+
+  @override
+  String coverageMoveToSemantics(int number) {
+    return 'Déplacer vers le secteur $number';
+  }
+
+  @override
+  String get coverageChangePart => 'Modifier la partie';
+
+  @override
+  String coverageRemoveFrom(int number) {
+    return 'Retirer du secteur $number';
+  }
+
+  @override
+  String coverageRemoveTitle(String street, int number) {
+    return 'Retirer $street du secteur $number ?';
+  }
+
+  @override
+  String coverageRemoveBody(int number) {
+    return 'Elle part dans la Corbeille du secteur $number (30 jours) et redevient « sans secteur » dans Couverture.';
+  }
+
+  @override
+  String get coverageRemoveOk => 'Retirer';
+
+  @override
+  String coverageHeldRow(int count) {
+    return 'Rues dans un secteur ($count)';
+  }
+
+  @override
+  String get coverageHeldRowDetail => 'Déplacer, modifier la partie, retirer';
+
+  @override
+  String get coverageHeldTitle => 'Rues dans un secteur';
+
+  @override
+  String get coverageHeldSearch => 'Chercher une rue';
+
+  @override
+  String coverageHeldGroup(int number, int count) {
+    return 'Secteur $number ($count)';
+  }
+
+  @override
+  String get coverageHeldNone => 'Aucune rue ne correspond.';
+
+  @override
+  String coverageStreetActions(String street) {
+    return 'Que faire de $street';
+  }
+
+  @override
+  String coverageAdded(String street, int number) {
+    return '$street ajoutée au secteur $number.';
+  }
+
+  @override
+  String coverageMoved(String street, int number) {
+    return '$street déplacée vers le secteur $number.';
+  }
+
+  @override
+  String coverageRemoved(String street, int number) {
+    return '$street retirée du secteur $number.';
+  }
+
+  @override
+  String coverageAlreadyHeld(int number) {
+    return 'Le secteur $number a déjà cette rue : modifiez sa partie.';
+  }
+
+  @override
+  String get coverageGone =>
+      'La rue a changé entre-temps : la couverture est à jour.';
+
+  @override
+  String get editMoveRow => 'Déplacer vers un autre secteur…';
+
+  @override
+  String editMoveTitle(String street) {
+    return 'Déplacer $street';
+  }
+
+  @override
+  String editMoveBody(int year) {
+    return 'Ses numéros, ses immeubles et les marques de $year partent avec elle.';
+  }
+
+  @override
+  String editMoveTo(int number) {
+    return 'Vers le secteur $number';
+  }
+
+  @override
+  String get editMoveNetwork => 'Connexion internet nécessaire.';
+
+  @override
+  String get editMoveNone => 'Le centre de secours n\'a pas d\'autre secteur.';
+
+  @override
+  String get editMoveGone => 'La rue ou son secteur a changé entre-temps.';
 }

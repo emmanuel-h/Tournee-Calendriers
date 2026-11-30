@@ -1151,6 +1151,87 @@ service cloud.firestore {
         && source.houses.keys().hasAll(data.houses.keys());
     }
 
+    // Where a street moved across secteurs (#178, PLAN §5.22) comes from:
+    // `movedFrom` names the street of another secteur of the same CS, on
+    // the same year, which the same write deletes. So marks are carried
+    // over only by taking them away from where they were, and a
+    // `movedFrom` left on a document (it stays) names nothing any more.
+    function isMoveSource(sector, year, data) {
+      let from = data.movedFrom;
+      return from is map
+        && from.keys().toSet() == ['sector', 'street'].toSet()
+        && isId(from.sector) && isId(from.street)
+        && from.sector != sector
+        && get(sectorPath(from.sector)).data.centreKey == get(sectorPath(sector)).data.centreKey
+        && string(get(sectorPath(from.sector)).data.currentCampaign) == year
+        && exists(streetPath(from.sector, year, from.street))
+        && !existsAfter(streetPath(from.sector, year, from.street));
+    }
+
+    // The fields of a street moved: a street's, and where it comes from;
+    // its part is checked by the caller (equal to the source's, or isPart:
+    // a part is dear, PLAN §8.2 « Houses written in bulk »).
+    function isMovedStreetShape(data) {
+      return data.keys().hasAll(streetFields())
+        && data.keys().hasOnly(streetFields().concat(mapFields()).concat(['part', 'movedFrom']))
+        && (!('shape' in data) || isShape(data.shape))
+        && data.deletedAt == null && data.deletedBy == null
+        && data.houses is map;
+    }
+
+    // A street moved whole to the secteur [sector] (#178, PLAN §5.22,
+    // `FirestoreCentreStreets.move`): by an admin with « Rues » in its CS,
+    // into its current campaign, under the id it had, the same street
+    // (name, commune, BAN id, part) as the one of `movedFrom`, which is not
+    // in the Corbeille, with only numbers that street has.
+    //
+    // The houses are only counted through their numbers, not checked one
+    // by one, as for a copy (isStreetCopy): a moved street carries this
+    // year's marks of its teammates in one write. So an admin with « Rues »
+    // could write marks into it; accepted (decided 2026-11-30, the #39 risk
+    // extended from « Campagne » to « Rues »), and every later write is
+    // checked as usual.
+    function isStreetMove(sector, year, street, data) {
+      let source = get(streetPath(data.movedFrom.sector, year, data.movedFrom.street)).data;
+      return 'movedFrom' in data
+        && data.movedFrom.street == street
+        && mayIn(sector, 'streets')
+        && year == string(get(sectorPath(sector)).data.currentCampaign)
+        && isMoveSource(sector, year, data)
+        && isMovedStreetShape(data)
+        && data.name == source.name
+        && data.communeName == source.communeName
+        && data.communeCode == source.communeCode
+        && data.banId == source.banId
+        && data.get('part', null) == source.get('part', null)
+        && source.deletedAt == null
+        && source.houses.keys().hasAll(data.houses.keys());
+    }
+
+    // A street of another secteur joined into the same BAN street this
+    // secteur holds (#178, `Street.absorb`): as a move (isStreetMove), but
+    // the street keeps its own id, name, commune, BAN id and shape, comes
+    // out of the Corbeille, holds any part, and only numbers one of the two
+    // has.
+    function isStreetMerge(sector, year, before, after) {
+      let source = get(streetPath(after.movedFrom.sector, year, after.movedFrom.street)).data;
+      return 'movedFrom' in after
+        && mayIn(sector, 'streets')
+        && year == string(get(sectorPath(sector)).data.currentCampaign)
+        && isMoveSource(sector, year, after)
+        && isMovedStreetShape(after)
+        && (!('part' in after) || isPart(after.part))
+        && after.name == before.name
+        && after.communeName == before.communeName
+        && after.communeCode == before.communeCode
+        && before.banId != null
+        && after.banId == before.banId
+        && source.banId == before.banId
+        && after.get('shape', []) == before.get('shape', [])
+        && source.deletedAt == null
+        && before.houses.keys().concat(source.houses.keys()).hasAll(after.houses.keys());
+    }
+
     // A campaign, a street or a tournée deleted outright: with the secteur,
     // by an admin with « Secteurs » in its CS (its contents go first, the
     // secteur last), or a year it does not keep, never the current one, by
@@ -1428,16 +1509,22 @@ service cloud.firestore {
           // the current one, once ended, only the setup of an admin with
           // « Rues » (mayWriteStreets). The year first: a copy into the
           // next year reads no membership.
+          // A street moved from another secteur of the CS by an admin with
+          // « Rues » (#178): created under its id (isStreetMove), or joined
+          // into the street of the same BAN street held here
+          // (isStreetMerge).
           allow create: if (year == string(get(sectorPath(sector)).data.currentCampaign)
             && mayWriteStreets(sector, year)
             && isNewStreet(request.resource.data))
-            || isStreetCopy(sector, year, street, request.resource.data);
+            || isStreetCopy(sector, year, street, request.resource.data)
+            || isStreetMove(sector, year, street, request.resource.data);
           allow update: if (year == string(get(sectorPath(sector)).data.currentCampaign)
             && mayWriteStreets(sector, year)
             && (isStreetChange(sector, year, resource.data, request.resource.data)
               || isShapeFill(resource.data, request.resource.data)
               || isPartChange(resource.data, request.resource.data)))
-            || isStreetCopy(sector, year, street, request.resource.data);
+            || isStreetCopy(sector, year, street, request.resource.data)
+            || isStreetMerge(sector, year, resource.data, request.resource.data);
           // A street goes to the Corbeille by an update. Hard deletion goes
           // with the secteur or a year (isGoneWithSectorOrYear), is an
           // unreadable street deleted by an admin with « Rues », or is the

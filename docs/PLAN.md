@@ -2769,6 +2769,28 @@ end together, so no secteur is ever on another year than its CS.
     `rescueCentres/{centreKey}/outside/{banId}` = `{ name, commune, setBy, setAt }`, read and
     written only by admins holding « Rues » in that CS (not a field of the CS document, which
     anyone signed in reads).
+  - **Decided with the user 2026-11-30 (#178):**
+    - **« Retirer du secteur 49 »** sends the street to that secteur's Corbeille, exactly as
+      « Supprimer la rue » does (30 days, restored with its marks); its numbers are a gap
+      again in the Couverture. It asks first: « Retirer Rue Pasteur du secteur 49 ? » —
+      « Elle part dans la Corbeille du secteur 49 (30 jours) et redevient « sans secteur »
+      dans Couverture. » [Annuler] [Retirer].
+    - **A secteur holding the same BAN street already** (another part, an overlap, or in its
+      Corbeille) receives an added or moved street by a **merge**: its part grows to the two
+      parts as one when that is still one range per side, both copies' marks kept; otherwise
+      nothing changes and a snackbar says « Le secteur 50 a déjà cette rue : modifiez sa
+      partie. ». A copy in its Corbeille counts as held: it comes back and is merged, as
+      today's add brings it back.
+    - **A move carries this year's marks** (accepted): the same street (its id kept, name,
+      commune, BAN id, part) goes to another secteur of the same CS and year, written by an
+      admin with « Rues » in the CS, naming its source (`movedFrom`); the houses are not
+      checked one by one, which extends the #39 accepted risk from « Campagne » to « Rues »
+      (§8.2). The source is deleted in the same write, and `streetParts` follows (the new
+      secteur's entry set, the old one's removed).
+    - **Lost writes (accepted):** a mark still queued on a member's phone, or made during an
+      open tournée, on a street moved away from their secteur may be lost (the street is read
+      from the server, and their later writes to the old document are refused). Nothing in
+      the app says it; the EditMove sheet stays as mocked.
 - **Accepted risk (#39):** the houses inside a copied street are not checked one by one by the
   rules (admins only).
 - **Delivered in #176 (T6.4, no screen; the CS page and Accueil's line are #40):**
@@ -2885,6 +2907,53 @@ end together, so no secteur is ever on another year than its CS.
     admin is gone) with « Rétablir », the latest first; « Aucune rue n'est hors CS. » when
     empty. A street being set aside or put back shows a progress; a refusal or no network is a
     snackbar. « Rues dans un secteur » and every action of #178 are left out.
+
+- **Delivered in #178 (T6.6, 2026-11-30)**, mockups CoverageGap, CoverageOverlap, CoverageStreets,
+  CoverageStreetSheet, EditMove:
+  - **Domain:** `StreetPart.covering` (the smallest part holding some numbers: none, all, or
+    from the lowest to the highest of a side) and `StreetPart.joinedWith` (two parts as one,
+    null when a number of the street lies between two ranges of a side that neither holds);
+    `Street.absorb` (a street of another secteur joined into one held: its own id, name,
+    commune, BAN id, shape, out of the Corbeille; its Corbeille numbers the new part brings in
+    come back; a number both show keeps the house with marks, both marked the one changed
+    last, its own when it cannot be told; the other's Corbeille comes too but the numbers it
+    has). `CentreCoverage.held` (`HeldStreet`: secteur, street, name, BAN id, part, numbers
+    shown), `heldOf(banId)`, `partOf(gap)` (the whole street, or `covering` the gap's numbers,
+    which may hold a secteur's numbers left between them).
+  - **Application:** port `CentreStreets` (any secteur's street documents of its current
+    campaign, read from the server, writes awaited, the index following; adapter
+    `FirestoreCentreStreets`) and the use cases of `organise_centre.dart`: `AddStreetToSector`
+    (the BAN's numbers of the part; a street held already restored and widened, or
+    `alreadyHeld`), `MoveStreet` (the street read from the server; joined with `absorb` when
+    the target holds the BAN street, the BAN read to tell whether the parts join),
+    `RemoveStreetFromSector` (Corbeille), `ReadSectorStreetPartChoice`, `ChangeSectorStreetPart`
+    (as edit mode, asking first when marked numbers leave), `ListMoveTargets` (the open
+    secteur's CS from the server). `ReadCoverage` gives the CS's secteurs and the streets
+    held. Failures: `noNetwork`, `notAllowed`, `serviceUnavailable`, `gone`, `alreadyHeld`.
+  - **Firestore:** an add is the street's first write then its other houses two per update
+    (each awaited after the first); a change its field-path updates in order; a move one
+    batch: the street `set` whole with `movedFrom` in the target, the source deleted. The
+    index writes go in the background, as the open secteur's.
+  - **Screens:** the gap sheet: « + Ajouter au secteur 49 » per secteur of the CS (the gap's
+    `partOf`), « Ajouter une partie… » (« Partie de la rue » on the BAN's numbers, then a sheet
+    « Rue Pasteur » / « Ajouter impairs 31–45 » with « + Ajouter au secteur 49 »), « Hors CS ».
+    An overlap opens its sheet: « ! N° 1–40 dans deux secteurs », a block per secteur holding
+    it (« SECTEUR 49 · TOUTE LA RUE · 58 NUMÉROS »: the part said as « Rues dans un secteur »
+    says it, the mockup's « 1–58 » left out), « Déplacer vers le secteur… ▸ » unfolding the
+    other secteurs, « Modifier la partie › », « Retirer du secteur 49 » (red). « Rues dans un
+    secteur (n) › » (under « Hors CS ») opens the list: « CS Villefranche · 393 rues »,
+    « Chercher une rue » (accents and capitals aside), the streets by secteur « SECTEUR 49
+    (38) », each « Toute la rue · 58 numéros » or its part, with ⋮ opening the same actions for
+    its one secteur. A street worked on shows a progress; each action ends in a snackbar
+    (« Rue Pasteur ajoutée au secteur 49. », « … déplacée vers le secteur 50. », « … retirée du
+    secteur 49. », or why not) and the Couverture is read again. « Partie de la rue » opened
+    from the CS hatches no other secteur (the index is read relative to the open secteur).
+    Edit mode: « Déplacer vers un autre secteur… › » under « Partie de la rue » for an admin
+    holding « Rues » in the open secteur's CS (`canMoveStreetsProvider`), the sheet « Déplacer
+    Rue des Lilas » with « Vers le secteur 50 » per other secteur, a progress on the row while
+    it moves, then Accueil with « Rue des Lilas déplacée vers le secteur 50. »; offline or
+    refused, the reason in the sheet or a snackbar, the screen kept.
+  - « + Nouveau secteur » on the CS page was already there (#40): unchanged.
 
 ### 5.23 Rôles et permissions (M12, to build before §5.22)
 
@@ -4107,6 +4176,9 @@ sectors/{sectorId}
       part: { odd: "all" | "none" | [1, 57],      ← #133 (5.15): the numbers this secteur holds,
               even: "all" | "none" | [2, 30] }      per side, bounds on the numeric part; absent
                                                     = the whole street
+      movedFrom: { sector, street }               ← #178 (5.22): where a street moved across
+                                                    secteurs came from; written with the move,
+                                                    left there, ignored by the readers
       houses: {                                   ← a map inside the street document
         "12":  { n: 12, sfx: null, lat, lon, status: "DONE", comeBack: null,
                                           ← key = the number's label ("3bis", "3A"), n + sfx
@@ -4778,6 +4850,27 @@ Rules fixed in T2.4 (`firebase/firestore.rules`, emulator tests in `firebase/tes
     campaign ended (the copies need the next campaign, so they follow). A campaign stored
     before #176 has no end: the previous app's marks, tournées and secteurs pass unchanged; its
     `StartCampaign` had no screen, so it never sent a start.
+- **A street moved across secteurs** (#178, 5.22; tests `firebase/test/street_moves.test.mjs` and
+  the permission matrix). Only an admin holding « Rues » in the CS, member or not, ended year
+  included; never a member alone:
+  - **moved** (`isStreetMove`, a create): into the target secteur's current campaign, under the
+    id it had, exactly a street's fields plus `movedFrom` (`{ sector, street }`, ids the app
+    makes), the same name, commune, BAN id and part as the street `movedFrom` names, which is
+    in another secteur of the same CS on the same year, out of the Corbeille, and **deleted in
+    the same write** (`exists` before, not `existsAfter`); only numbers that street has;
+  - **joined** (`isStreetMerge`, an update of the target's street of the same BAN street): its
+    own name, commune, BAN id and shape kept, out of the Corbeille, any part (`isPart`), only
+    numbers one of the two has, the source deleted in the same write;
+  - **accepted risk** (decided with the user 2026-11-30): the houses of a moved or joined
+    street are only counted through their numbers, not checked one by one (no loops; a street
+    carries its teammates' marks in one write), as for a copy (#39); so an admin with « Rues »
+    could write marks into it. Every later write is checked as usual. A `movedFrom` left on a
+    document names a street that no longer exists, so it allows nothing more;
+  - the source's delete and the index entries are the writes « Rues » already had; the
+    previous app writes none of this, so its writes pass unchanged;
+  - **cost:** the cheap tests come first (`movedFrom` present, its street id), so the other
+    writes of a street pay one failed `in`; a part is checked only on a join (equal to the
+    source's on a move). A street of 300 numbers with buildings moves in one write.
 - **Communes** (#78): a new secteur must hold `communes`, a list of 1 to 50 entries; the first
   entry is checked whole (`code` an INSEE code, `name` trimmed, not blank, ≤ 100, `lat` / `lon`
   in range or both null, nothing else), the others only counted. Any active member or admin

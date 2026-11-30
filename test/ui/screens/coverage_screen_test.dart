@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/application/ports/address_directory.dart';
+import 'package:tournee_calendriers/application/ports/centre_streets.dart';
 import 'package:tournee_calendriers/application/ports/outside_streets.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/domain/sector/admin_grants.dart';
@@ -21,6 +22,7 @@ import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_name.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
+import 'package:tournee_calendriers/domain/street/visit_status.dart';
 import 'package:tournee_calendriers/domain/street_coverage/outside_street.dart';
 import 'package:tournee_calendriers/ui/app.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
@@ -31,6 +33,7 @@ import '../../domain/sector/sector_fixtures.dart';
 import '../../support/fakes/fake_address_directory.dart';
 import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_campaign_store.dart';
+import '../../support/fakes/fake_centre_streets.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_outside_streets.dart';
 import '../../support/fakes/fake_phone_settings.dart';
@@ -100,6 +103,7 @@ void main() {
   late FakeSectorDirectory directory;
   late FakeAddressDirectory addresses;
   late FakeOutsideStreets outside;
+  late FakeCentreStreets centreStreets;
 
   /// Sam's phone, holding [permissions] in the CS Villefranche, on its CS
   /// page: the 49 holds Rue Nationale whole and Rue Gambetta up to 29, the
@@ -108,22 +112,32 @@ void main() {
     WidgetTester tester, {
     Set<Permission>? permissions,
     Map<String, Result<CommuneStreets, AddressDirectoryFailure>>? communes,
+    Map<BanStreetId, Result<StreetNumbers, AddressDirectoryFailure>>? numbers,
   }) async {
     directory = FakeSectorDirectory()
       ..overviews = [_overview('t49', 49), _overview('t50', 50)];
+    final held49 = [
+      _street('nationale', 'Rue Nationale', _nationale, StreetPart.whole),
+      _street(
+        'gambetta',
+        'Rue Gambetta',
+        _gambetta,
+        part(odd: valueOf(SidePart.range(1, 29)), even: SidePart.all),
+      ),
+    ];
+    final held50 = [
+      _street('nationale', 'Rue Nationale', _nationale, StreetPart.whole),
+    ];
     final campaigns = FakeCampaignStore()
-      ..streets[(SectorId('t49'), _year)] = [
-        _street('nationale', 'Rue Nationale', _nationale, StreetPart.whole),
-        _street(
-          'gambetta',
-          'Rue Gambetta',
-          _gambetta,
-          part(odd: valueOf(SidePart.range(1, 29)), even: SidePart.all),
-        ),
-      ]
-      ..streets[(SectorId('t50'), _year)] = [
-        _street('nationale', 'Rue Nationale', _nationale, StreetPart.whole),
-      ];
+      ..streets[(SectorId('t49'), _year)] = held49
+      ..streets[(SectorId('t50'), _year)] = held50;
+    centreStreets = FakeCentreStreets();
+    for (final street in held49) {
+      centreStreets.hold('t49', street);
+    }
+    for (final street in held50) {
+      centreStreets.hold('t50', street);
+    }
     addresses = FakeAddressDirectory(
       communes:
           communes ??
@@ -150,6 +164,10 @@ void main() {
         _nationale: _numbers(_nationale, 'Rue Nationale', [
           for (var n = 1; n <= 40; n++) n,
         ]),
+        _tilleuls: _numbers(_tilleuls, 'Impasse des Tilleuls', [
+          for (var n = 1; n <= 6; n++) n,
+        ]),
+        ...?numbers,
       },
     );
     outside = FakeOutsideStreets()
@@ -170,6 +188,7 @@ void main() {
           campaigns: campaigns,
           directory: addresses,
           outside: outside,
+          centreStreets: centreStreets,
           sectors: FakeSectorRepository([team()]),
           member: samId,
           settings: FakePhoneSettings(memberName: nameOf('Sam')),
@@ -385,5 +404,353 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Chemin des Vignes'), findsOneWidget);
+  });
+
+  group('organising the CS (#178)', () {
+    Future<void> openGap(WidgetTester tester, String banId) async {
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(ValueKey('coverage.gap.$banId.actions')),
+      );
+    }
+
+    testWidgets('should add a gap to the secteur chosen in its sheet', (
+      tester,
+    ) async {
+      await pumpCentre(tester);
+      await openGap(tester, '69264_0400');
+
+      expect(find.text('+ Ajouter au secteur 49'), findsOneWidget);
+      expect(find.text('+ Ajouter au secteur 50'), findsOneWidget);
+      expect(find.text('Ajouter une partie…'), findsOneWidget);
+      expect(find.text('Choisir les numéros, puis le secteur'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('coverage.addTo.50')));
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['add t50 street-1']);
+      expect(centreStreets.streetOf('t50', 'street-1')!.part, StreetPart.whole);
+      expect(
+        find.text('Impasse des Tilleuls ajoutée au secteur 50.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should add a part chosen on « Partie de la rue » to the '
+        'secteur picked after', (tester) async {
+      await pumpCentre(tester);
+      await openGap(tester, '69264_0400');
+
+      await tester.tap(find.byKey(const Key('coverage.addPart')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('part.sides.odd')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('part.nothing')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('part.validate')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ajouter tous les pairs'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('coverage.partTo.49')));
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['add t49 street-1']);
+      expect(
+        centreStreets.streetOf('t49', 'street-1')!.part,
+        part(odd: SidePart.none, even: SidePart.all),
+      );
+    });
+
+    testWidgets('should say why the numbers of a gap could not be read', (
+      tester,
+    ) async {
+      await pumpCentre(
+        tester,
+        numbers: {_tilleuls: const Err(AddressDirectoryFailure.noNetwork)},
+      );
+      await openGap(tester, '69264_0400');
+
+      await tester.tap(find.byKey(const Key('coverage.addPart')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Pas de réseau. Réessayez une fois connecté.'),
+        findsOneWidget,
+      );
+      expect(centreStreets.calls, isEmpty);
+    });
+
+    testWidgets('should say the secteur holds another part of the street', (
+      tester,
+    ) async {
+      await pumpCentre(tester);
+      centreStreets.hold(
+        't50',
+        _street(
+          'gambetta-50',
+          'Rue Gambetta',
+          _gambetta,
+          part(odd: valueOf(SidePart.range(1, 1)), even: SidePart.none),
+        ),
+      );
+      await openGap(tester, '69264_0200');
+
+      await tester.tap(find.byKey(const ValueKey('coverage.addTo.50')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Le secteur 50 a déjà cette rue\u00a0: modifiez sa partie.'),
+        findsOneWidget,
+      );
+      expect(centreStreets.calls, isEmpty);
+    });
+
+    testWidgets('should move a street of an overlap to the other secteur', (
+      tester,
+    ) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+      expect(find.text('N° 1–40 dans deux secteurs'), findsOneWidget);
+      expect(find.text('SECTEUR 49 · TOUTE LA RUE · 1 NUMÉRO'), findsOneWidget);
+      expect(find.text('SECTEUR 50 · TOUTE LA RUE · 1 NUMÉRO'), findsOneWidget);
+      expect(find.text('Retirer du secteur 49'), findsOneWidget);
+      expect(find.text('Retirer du secteur 50'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.nationale')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('coverage.move.49.nationale.49')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.nationale.50')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['move t49/nationale → t50 nationale']);
+      expect(
+        find.text('Rue Nationale déplacée vers le secteur 50.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should fold the secteurs away again', (tester) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.nationale')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.nationale')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('coverage.move.49.nationale.50')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('should remove a street from its secteur once confirmed', (
+      tester,
+    ) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.remove.50.nationale')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Retirer Rue Nationale du secteur 50 ?'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Elle part dans la Corbeille du secteur 50 (30 jours) et redevient '
+          '« sans secteur » dans Couverture.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Retirer'));
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['save t50 nationale StreetDeleted']);
+      expect(find.text('Rue Nationale retirée du secteur 50.'), findsOneWidget);
+    });
+
+    testWidgets('should remove nothing when the confirmation is cancelled', (
+      tester,
+    ) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.remove.50.nationale')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Annuler'));
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, isEmpty);
+    });
+
+    testWidgets('should change the part of a street, asking first when marks '
+        'leave', (tester) async {
+      await pumpCentre(tester);
+      centreStreets.hold(
+        't49',
+        valueOf(
+          _street(
+            'nationale',
+            'Rue Nationale',
+            _nationale,
+            StreetPart.whole,
+          ).markHouse(
+            HouseNumber.plain(1),
+            VisitStatus.done,
+            by: leaId,
+            at: DateTime.utc(2026, 11, 2),
+          ),
+        ).$1,
+      );
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.part.49.nationale')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('part.nothing')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('part.validate')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Changer la partie de la rue ?'), findsOneWidget);
+      await tester.tap(find.text('Changer'));
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['save t49 nationale StreetPartChanged']);
+    });
+
+    testWidgets('should say why the part could not be read', (tester) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('coverage.overlap.69264_0300')),
+      );
+      centreStreets.readFailure = CentreStreetsFailure.notAllowed;
+
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.part.49.nationale')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Vous n\'avez plus la permission « Rues » dans ce centre.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should list the streets in a secteur, search them and act on '
+        'one', (tester) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('coverage.held')),
+        200,
+      );
+      expect(find.text('Rues dans un secteur (3)'), findsOneWidget);
+      await tapVisible(tester, find.byKey(const Key('coverage.held')));
+
+      expect(find.text('CS Villefranche · 3 rues'), findsOneWidget);
+      expect(find.text('SECTEUR 49 (2)'), findsOneWidget);
+      expect(find.text('SECTEUR 50 (1)'), findsOneWidget);
+      expect(find.text('Impairs 1–29 · tous les pairs'), findsOneWidget);
+      expect(find.text('Toute la rue · 1 numéro'), findsNWidgets(2));
+
+      await tester.enterText(find.byKey(const Key('held.search')), 'gamb');
+      await tester.pumpAndSettle();
+      expect(find.text('SECTEUR 50 (1)'), findsNothing);
+      expect(find.text('Rue Gambetta'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('held.search')), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text('Aucune rue ne correspond.'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('held.search')), '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Que faire de Rue Gambetta'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Secteur 49 · impairs 1–29 · tous les pairs'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('coverage.move.49.gambetta')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.gambetta.50')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(centreStreets.calls, ['move t49/gambetta → t50 gambetta']);
+      expect(
+        find.text('Rue Gambetta déplacée vers le secteur 50.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should say the street changed meanwhile', (tester) async {
+      await pumpCentre(tester);
+      await openCoverage(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('coverage.held')),
+        200,
+      );
+      await tapVisible(tester, find.byKey(const Key('coverage.held')));
+      centreStreets.streets[SectorId('t49')]!.remove(StreetId('gambetta'));
+
+      await tester.tap(find.byTooltip('Que faire de Rue Gambetta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('coverage.move.49.gambetta')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('coverage.move.49.gambetta.50')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('La rue a changé entre-temps : la couverture est à jour.'),
+        findsOneWidget,
+      );
+    });
   });
 }

@@ -32,6 +32,7 @@ import 'package:tournee_calendriers/infrastructure/firebase_auth/firebase_identi
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_admin_directory.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_admin_status.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_campaign_store.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/firestore_centre_streets.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_layout.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_outside_streets.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_round_ledger.dart';
@@ -307,6 +308,8 @@ Future<List<Override>> bindAdapters({
     campaignStoreProvider.overrideWith((ref) => FirestoreCampaignStore(db)),
     // The streets « Hors CS » of a CS's Couverture (PLAN §5.22).
     outsideStreetsProvider.overrideWith((ref) => FirestoreOutsideStreets(db)),
+    // Any secteur's streets, for an admin organising a CS (PLAN §5.22).
+    centreStreetsProvider.overrideWith((ref) => FirestoreCentreStreets(db)),
     randomProvider.overrideWithValue(random),
     // The offline download (PLAN §7): the streets read from the server,
     // the map regions of the map library over the very style the map

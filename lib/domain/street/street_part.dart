@@ -174,6 +174,85 @@ final class StreetPart {
   bool isWithin(StreetPart other) =>
       odd.isWithin(other.odd) && even.isWithin(other.even);
 
+  /// The smallest part holding every one of [picked], among the street's
+  /// numbers [among] (#178: the part of a gap of the Couverture added to a
+  /// secteur, PLAN §5.22). Side by side: none when no number of the side is
+  /// picked, all when every number of the side is, otherwise the range from
+  /// the lowest picked to the highest (on their integer part, `3bis` with
+  /// `3`), which may also hold numbers left between them.
+  static StreetPart covering(
+    Iterable<HouseNumber> picked, {
+    required Iterable<HouseNumber> among,
+  }) {
+    final chosen = picked.toSet();
+    SidePart sideOf({required bool isOdd}) {
+      final side = [
+        for (final number in chosen)
+          if (number.isOdd == isOdd) number.number,
+      ]..sort();
+      if (side.isEmpty) return SidePart.none;
+      final everyOne = among
+          .where((number) => number.isOdd == isOdd)
+          .every(chosen.contains);
+      return everyOne ? SidePart.all : NumberRange._(side.first, side.last);
+    }
+
+    return StreetPart._(sideOf(isOdd: true), sideOf(isOdd: false));
+  }
+
+  /// This part and [other] as one (#178: a street moved to, or added to, a
+  /// secteur that already holds another part of it, PLAN §5.22), or null
+  /// when that is not one part: on a side, two ranges leaving between them
+  /// a number of [numbers] (the street's) that neither holds. A side held
+  /// whole by one is whole; a side one holds none of is the other's.
+  StreetPart? joinedWith(
+    StreetPart other, {
+    required Iterable<HouseNumber> numbers,
+  }) {
+    final oddSide = _joined(
+      odd,
+      other.odd,
+      numbers.where((number) => number.isOdd),
+    );
+    final evenSide = _joined(
+      even,
+      other.even,
+      numbers.where((number) => !number.isOdd),
+    );
+    if (oddSide == null || evenSide == null) return null;
+    return StreetPart._(oddSide, evenSide);
+  }
+
+  /// [a] and [b] of one side as one, among the side's [numbers]; null when
+  /// a number lies between their ranges that neither holds.
+  static SidePart? _joined(
+    SidePart a,
+    SidePart b,
+    Iterable<HouseNumber> numbers,
+  ) => switch ((a, b)) {
+    (AllNumbers(), _) || (_, AllNumbers()) => SidePart.all,
+    (NoNumbers(), _) => b,
+    (_, NoNumbers()) => a,
+    (final NumberRange a, final NumberRange b) => _joinedRanges(a, b, numbers),
+  };
+
+  static NumberRange? _joinedRanges(
+    NumberRange a,
+    NumberRange b,
+    Iterable<HouseNumber> numbers,
+  ) {
+    final from = a.from < b.from ? a.from : b.from;
+    final to = a.to > b.to ? a.to : b.to;
+    final leftBetween = numbers.any(
+      (number) =>
+          from <= number.number &&
+          number.number <= to &&
+          !a.holdsNumber(number.number) &&
+          !b.holdsNumber(number.number),
+    );
+    return leftBetween ? null : NumberRange._(from, to);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is StreetPart && other.odd == odd && other.even == even;

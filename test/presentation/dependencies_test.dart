@@ -239,6 +239,7 @@ void main() {
       'ReminderPreferences': reminderPreferencesProvider,
       'CampaignStore': campaignStoreProvider,
       'OutsideStreets': outsideStreetsProvider,
+      'CentreStreets': centreStreetsProvider,
     };
     ports.forEach((name, port) {
       test('should name $name when nobody bound it', () {

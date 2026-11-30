@@ -7,9 +7,12 @@ import 'package:tournee_calendriers/domain/street/house_number.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_name.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
+import 'package:tournee_calendriers/presentation/admin/admin_notifier.dart';
 import 'package:tournee_calendriers/presentation/building/building_setup_state.dart';
+import 'package:tournee_calendriers/presentation/coverage/coverage_state.dart';
 import 'package:tournee_calendriers/presentation/edit_street/edit_street_notifier.dart';
 import 'package:tournee_calendriers/presentation/edit_street/edit_street_state.dart';
+import 'package:tournee_calendriers/presentation/my_sectors/my_sectors_notifier.dart';
 import 'package:tournee_calendriers/ui/components/action_snack_bar.dart';
 import 'package:tournee_calendriers/ui/components/app_buttons.dart';
 import 'package:tournee_calendriers/ui/components/close_icon_button.dart';
@@ -22,8 +25,10 @@ import 'package:tournee_calendriers/ui/l10n/app_localizations.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/screens/building/building_grid_sheet.dart';
 import 'package:tournee_calendriers/ui/screens/building/building_setup_sheet.dart';
+import 'package:tournee_calendriers/ui/screens/coverage/coverage_words.dart';
 import 'package:tournee_calendriers/ui/screens/edit_street/add_numbers_sheet.dart';
 import 'package:tournee_calendriers/ui/screens/edit_street/edit_tiles.dart';
+import 'package:tournee_calendriers/ui/screens/edit_street/move_sheet.dart';
 import 'package:tournee_calendriers/ui/screens/edit_street/number_sheet.dart';
 import 'package:tournee_calendriers/ui/screens/street/status_words.dart';
 import 'package:tournee_calendriers/ui/screens/street_part/street_part_screen.dart';
@@ -169,6 +174,16 @@ final class _EditScreenState extends ConsumerState<_EditScreen>
                   reading: _readingPart,
                   onTap: () => unawaited(_openPart()),
                 ),
+                // `watch`: the row shows or goes as soon as the grants
+                // change. Only with a secteur open: an admin's « Rues »
+                // are in its CS.
+                if (ref.watch(canMoveStreetsProvider))
+                  if (ref.watch(currentSectorProvider) case final sector?)
+                    _MoveRow(
+                      onTap: () => unawaited(
+                        _move(state.name, year: sector.campaign.value),
+                      ),
+                    ),
                 Expanded(
                   child: EditColumns(
                     state: state,
@@ -372,6 +387,43 @@ final class _EditScreenState extends ConsumerState<_EditScreen>
         showMessage(l10n.streetPartUnavailable);
       case PartProblem.gone:
         break;
+    }
+  }
+
+  /// « Déplacer vers un autre secteur… » (#178): the sheet moves the street
+  /// to the secteur chosen; once moved it is no longer in this secteur, so
+  /// the app goes back to Accueil, where the snackbar says where it went.
+  Future<void> _move(String stored, {required int year}) async {
+    final l10n = AppLocalizations.of(context);
+    // The app's own messenger, above this screen's: its snackbar stays
+    // once the screen is gone.
+    final appMessenger = ScaffoldMessenger.of(context);
+    hideUndo();
+    // The name typed is kept first: it moves with the street.
+    if (!await _keepName() || !mounted) return;
+    final typed = _name.text.trim();
+    final name = typed.isEmpty ? stored : typed;
+    final result = await showMoveSheet(
+      context,
+      street: widget.streetId,
+      name: name,
+      year: year,
+    );
+    if (result == null || !mounted) return;
+    switch (result.outcome) {
+      case OrganiseDone():
+        context.go(AppRoutes.home);
+        showMessageSnackBar(
+          appMessenger,
+          message: l10n.coverageMoved(name, result.to.value),
+        );
+      case OrganiseRefused(:final problem):
+        showMessage(
+          problem == OrganiseProblem.gone
+              ? l10n.editMoveGone
+              : organiseProblemWords(l10n, problem, target: result.to),
+        );
+      case OrganiseSkipped() || OrganiseNeedsConfirmation():
     }
   }
 
@@ -580,6 +632,71 @@ final class _PartRow extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// « Déplacer vers un autre secteur… › » under « Partie de la rue », for an
+/// admin holding « Rues » in the CS (#178, EditMove mockup): opens the
+/// sheet moving the street.
+final class _MoveRow extends StatelessWidget {
+  const _MoveRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    const radius = BorderRadius.all(Radius.circular(AppSizes.fieldRadius));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizes.gutter,
+        8,
+        AppSizes.gutter,
+        0,
+      ),
+      child: Material(
+        color: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: colors.line, width: AppSizes.borderWidth),
+        ),
+        child: InkWell(
+          key: const Key('edit.move'),
+          customBorder: const RoundedRectangleBorder(borderRadius: radius),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSizes.fieldHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSizes.fieldPadding,
+                6,
+                12,
+                6,
+              ),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.editMoveRow,
+                      style: AppTextStyles.body.copyWith(
+                        color: colors.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  OpenChevron(
+                    height: AppSizes.titleChevron,
+                    color: colors.muted,
+                  ),
+                ],
               ),
             ),
           ),

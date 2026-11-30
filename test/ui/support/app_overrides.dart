@@ -19,6 +19,7 @@ import '../../support/fakes/fake_address_directory.dart';
 import '../../support/fakes/fake_admin_directory.dart';
 import '../../support/fakes/fake_admin_status.dart';
 import '../../support/fakes/fake_campaign_store.dart';
+import '../../support/fakes/fake_centre_streets.dart';
 import '../../support/fakes/fake_commune_search.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
@@ -61,7 +62,7 @@ import 'fake_map_view.dart';
 /// streets cannot be read (none by default); [reminders] are the phone's
 /// notifications (none scheduled, allowed, by default) and
 /// [reminderPreferences] its switch (on by default); [campaigns] the
-/// campaigns an admin ends and starts (no street, no tournée by default); [outside] the streets set aside for a CS (none by default). The commune search and the duplicate check of
+/// campaigns an admin ends and starts (no street, no tournée by default); [outside] the streets set aside for a CS (none by default); [centreStreets] the streets of the CS's secteurs an admin organises (none by default). The commune search and the duplicate check of
 /// « Nouveau secteur » answer without waiting for a pause in the typing;
 /// a new join code is `234567`. Maps are [FakeMapView]s: a native map
 /// cannot run in a widget test. With [nativeMap], they are the real
@@ -98,6 +99,7 @@ List<Override> fakePhone({
   FakeReminderPreferences? reminderPreferences,
   FakeCampaignStore? campaigns,
   FakeOutsideStreets? outside,
+  FakeCentreStreets? centreStreets,
   bool chooseLaunch = false,
   bool nativeMap = false,
 }) => [
@@ -151,6 +153,7 @@ List<Override> fakePhone({
   ),
   campaignStoreProvider.overrideWithValue(campaigns ?? FakeCampaignStore()),
   outsideStreetsProvider.overrideWithValue(outside ?? FakeOutsideStreets()),
+  centreStreetsProvider.overrideWithValue(centreStreets ?? FakeCentreStreets()),
   // The indexes of `2`…`7` in the code alphabet: the code `234567`.
   randomProvider.overrideWithValue(ScriptedRandom([23, 24, 25, 26, 27, 28])),
 ];

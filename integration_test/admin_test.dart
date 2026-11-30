@@ -33,6 +33,7 @@ import 'package:tournee_calendriers/bootstrap/firebase_options.dart';
 import 'package:tournee_calendriers/domain/shared/commune.dart';
 import 'package:tournee_calendriers/domain/shared/geo_point.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/house_number.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_name.dart';
 
@@ -214,7 +215,8 @@ void main() {
   testWidgets(
     'should let an admin of the CS create a secteur in it, visit and join '
     'another one, end the CS\'s year, set a street aside from its '
-    'Couverture and put it back, and start the next; give the super '
+    'Couverture and put it back, add it to a secteur and move it to '
+    'another, and start the next; give the super '
     'admin no power over secteurs, but let them add an admin and remove '
     'them, and create a new CS with its first secteur; and offer nothing '
     'once admins/{uid} is removed',
@@ -241,6 +243,22 @@ void main() {
                   ),
                 ],
                 skippedStreets: 0,
+              ),
+            ),
+          },
+          // Its numbers, added to a secteur from the Couverture (#178).
+          streets: {
+            BanStreetId('69264_0100'): Ok(
+              StreetNumbers(
+                id: BanStreetId('69264_0100'),
+                name: _ok(StreetName.create('Rue Pasteur')),
+                commune: _villefranche,
+                numbers: [
+                  for (var n = 1; n <= 5; n++)
+                    DirectoryNumber(number: HouseNumber.plain(n)),
+                ],
+                invalidNumbers: 0,
+                duplicateNumbers: 0,
               ),
             ),
           },
@@ -370,6 +388,35 @@ void main() {
       await tester.tap(find.byTooltip('Retour'));
       await tester.pumpAndSettle();
       expect(find.text('SANS SECTEUR (1)'), findsOneWidget);
+
+      // Organising the CS (#178), the year ended: Rue Pasteur added to the
+      // 12 from its gap (its numbers two per write, its index entry), then
+      // moved from « Rues dans un secteur » to the 49, its id kept, the
+      // 12's deleted in the same batch (isStreetMove).
+      await _tap(tester, const ValueKey('coverage.gap.69264_0100.actions'));
+      await _tap(tester, const ValueKey('coverage.addTo.12'));
+      await _waitFor(tester, find.text('Rue Pasteur ajoutée au secteur 12.'));
+      await _waitGone(tester, find.text('SANS SECTEUR (1)'));
+      await _tap(tester, const Key('coverage.held'));
+      await _waitFor(tester, find.text('SECTEUR 12 (1)'));
+      await tester.tap(find.byTooltip('Que faire de Rue Pasteur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Déplacer vers le secteur…'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Secteur 49'),
+        ),
+      );
+      await _waitFor(
+        tester,
+        find.text('Rue Pasteur déplacée vers le secteur 49.'),
+      );
+      await _waitFor(tester, find.text('SECTEUR 49 (1)'));
+      expect(find.text('SECTEUR 12 (1)'), findsNothing);
+      await tester.tap(find.byTooltip('Retour'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Retour'));
       await tester.pumpAndSettle();
 

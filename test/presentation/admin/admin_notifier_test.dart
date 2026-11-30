@@ -286,4 +286,39 @@ void main() {
       },
     );
   });
+
+  group('canMoveStreetsProvider', () {
+    test('should let an admin holding « Rues » in the CS move, member or '
+        'not', () async {
+      for (final status in [MemberStatus.active, MemberStatus.visiting]) {
+        final container = openedAs(
+          status,
+          grantsInVillefranche({Permission.streets}),
+        );
+        await pumpEventQueue();
+
+        expect(container.read(canMoveStreetsProvider), isTrue);
+      }
+    });
+
+    test('should not let a member alone or an admin without « Rues » '
+        'move', () async {
+      for (final grants in [AdminGrants.none, allBut(Permission.streets)]) {
+        final container = openedAs(MemberStatus.active, grants);
+        await pumpEventQueue();
+
+        expect(container.read(canMoveStreetsProvider), isFalse);
+      }
+    });
+
+    test('should not let anyone move with no secteur open', () async {
+      admins = FakeAdminStatus(
+        phoneGrants: grantsInVillefranche({Permission.streets}),
+      );
+      final container = phone();
+      await pumpEventQueue();
+
+      expect(container.read(canMoveStreetsProvider), isFalse);
+    });
+  });
 }

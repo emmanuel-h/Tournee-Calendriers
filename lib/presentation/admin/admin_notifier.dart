@@ -86,3 +86,12 @@ final canMarkForgottenHousesProvider = Provider<bool>(
       ref.watch(canCorrectRoundsProvider) &&
       ref.watch(canPrepareStreetsProvider),
 );
+
+/// Whether the member on the phone moves a street of the open secteur to
+/// another secteur of its CS (« Déplacer vers un autre secteur… » in edit
+/// mode, PLAN §5.22, #178): an admin holding « Rues » in its CS, member of
+/// the secteur or not; never a member alone, as the rules decide.
+final canMoveStreetsProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(openSectorPermissionsProvider).contains(Permission.streets),
+);

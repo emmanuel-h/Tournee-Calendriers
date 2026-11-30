@@ -54,6 +54,7 @@ import {
   sectorPath,
   seed,
   seedTeam,
+  streetDoc,
   streetsPath,
   twoPm,
   zoe,
@@ -108,6 +109,24 @@ beforeEach(async () => {
   await seed(env, `${sectorPath}/campaigns/2025`, campaignDoc());
   await seed(env, `${sectorPath}/campaigns/2025/streets/ancienne`, newStreetDoc());
 });
+
+/**
+ * [uid] moves Rue Nationale of the 49 to the 50 of the same CS as
+ * FirestoreCentreStreets.move does (#178): one batch writing it whole in
+ * the 50, naming where it comes from, and deleting it from the 49.
+ */
+async function moveStreet(uid) {
+  await seed(env, 'sectors/t50', sectorDoc({ number: 50, joinCode: 'M4N8RT' }));
+  await seed(env, 'sectors/t50/campaigns/2026', campaignDoc());
+  const db = phoneOf(env, uid);
+  return writeBatch(db)
+    .set(doc(db, 'sectors/t50/campaigns/2026/streets/nationale'), {
+      ...streetDoc(),
+      movedFrom: { sector: 't49', street: 'nationale' },
+    })
+    .delete(doc(db, `${streetsPath}/nationale`))
+    .commit();
+}
 
 /**
  * [uid] creates Secteur 12 of the CS Villefranche as the adapter's
@@ -268,6 +287,15 @@ const matrix = [
       return updateDoc(doc(phoneOf(env, uid), `${streetsPath}/nationale`), { name: 'Rue Nationale Prolongée' });
     },
     [N, N, N, Y, N, N, N, N, N]],
+  ['move a street to another secteur of the CS (#178)',
+    moveStreet,
+    [N, N, N, Y, N, N, N, N, N]],
+  ['send a street to the Corbeille (« Retirer du secteur »)',
+    (uid) => updateDoc(doc(phoneOf(env, uid), `${streetsPath}/nationale`), {
+      deletedAt: twoPm,
+      deletedBy: uid,
+    }),
+    [N, N, N, Y, N, N, Y, N, N]],
   ['start the next campaign, the year ended',
     async (uid) => {
       await seed(env, campaignPath, endedCampaignDoc(manu));

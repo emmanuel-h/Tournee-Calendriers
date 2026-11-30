@@ -3,6 +3,7 @@ import 'package:tournee_calendriers/domain/shared/geo_point.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
+import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part_choice.dart';
 import 'package:tournee_calendriers/domain/street/street_repository.dart';
@@ -80,27 +81,35 @@ final class ReadStreetPartChoice {
           return Err(PartChoiceUnreadable(failure));
       }
     }
-    // Where each number is: the street's own position first (the BAN's was
-    // copied there when the street was added), the BAN's otherwise.
-    final places = <HouseNumber, GeoPoint?>{
-      for (final DirectoryNumber(:number, :position) in fromDirectory)
-        number: position,
-    };
-    for (final House(:number, :position) in [
-      ...street.houses,
-      for (final removed in street.removedHouses) removed.house,
-    ]) {
-      places[number] = position ?? places[number];
-    }
-    return Ok(
-      StreetPartChoice.start(
-        numbers: [
-          for (final MapEntry(key: number, value: position) in places.entries)
-            PartNumber(number, position: position),
-        ],
-        road: street.shape,
-        part: street.part,
-      ),
-    );
+    return Ok(partChoiceOf(street, fromDirectory));
   }
+}
+
+/// « Partie de la rue » of [street] (PLAN §5.15), among its numbers read
+/// from the BAN, [fromDirectory], and its own, shown or in the Corbeille.
+/// Also what the CS page opens on another secteur's street (#178).
+StreetPartChoice partChoiceOf(
+  Street street,
+  List<DirectoryNumber> fromDirectory,
+) {
+  // Where each number is: the street's own position first (the BAN's was
+  // copied there when the street was added), the BAN's otherwise.
+  final places = <HouseNumber, GeoPoint?>{
+    for (final DirectoryNumber(:number, :position) in fromDirectory)
+      number: position,
+  };
+  for (final House(:number, :position) in [
+    ...street.houses,
+    for (final removed in street.removedHouses) removed.house,
+  ]) {
+    places[number] = position ?? places[number];
+  }
+  return StreetPartChoice.start(
+    numbers: [
+      for (final MapEntry(key: number, value: position) in places.entries)
+        PartNumber(number, position: position),
+    ],
+    road: street.shape,
+    part: street.part,
+  );
 }

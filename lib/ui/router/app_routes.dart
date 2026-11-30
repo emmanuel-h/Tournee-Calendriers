@@ -81,6 +81,10 @@ abstract final class AppRoutes {
   /// it the same way.
   static const coverage = '/tous-les-secteurs/centre/couverture';
   static const coverageOutside = '/tous-les-secteurs/centre/couverture/hors-cs';
+
+  /// « Rues dans un secteur » (§5.22, #178), pushed from the Couverture; its
+  /// centre is passed as `extra`.
+  static const coverageStreets = '/tous-les-secteurs/centre/couverture/rues';
   static const settings = '/parametres';
 
   /// « Confidentialité », pushed from Paramètres.
