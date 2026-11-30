@@ -21,6 +21,8 @@ import 'package:tournee_calendriers/ui/screens/centre/centre_screen.dart';
 import 'package:tournee_calendriers/ui/screens/come_backs/come_backs_screen.dart';
 import 'package:tournee_calendriers/ui/screens/component_gallery_screen.dart';
 import 'package:tournee_calendriers/ui/screens/corbeille/corbeille_screen.dart';
+import 'package:tournee_calendriers/ui/screens/coverage/coverage_screen.dart';
+import 'package:tournee_calendriers/ui/screens/coverage/outside_screen.dart';
 import 'package:tournee_calendriers/ui/screens/edit_street/edit_street_screen.dart';
 import 'package:tournee_calendriers/ui/screens/home/start_or_home.dart';
 import 'package:tournee_calendriers/ui/screens/map_gallery_screen.dart';
@@ -149,6 +151,22 @@ GoRouter buildAppRouter({
           state.extra is RescueCentre ? null : AppRoutes.allSectors,
       builder: (context, state) =>
           CentreScreen(centre: state.extra! as RescueCentre),
+    ),
+    // Pushed from the CS page, then from the Couverture, with the centre
+    // as `extra`; a link without one goes to the list.
+    GoRoute(
+      path: AppRoutes.coverage,
+      redirect: (context, state) =>
+          state.extra is RescueCentre ? null : AppRoutes.allSectors,
+      builder: (context, state) =>
+          CoverageScreen(centre: state.extra! as RescueCentre),
+    ),
+    GoRoute(
+      path: AppRoutes.coverageOutside,
+      redirect: (context, state) =>
+          state.extra is RescueCentre ? null : AppRoutes.allSectors,
+      builder: (context, state) =>
+          OutsideScreen(centre: state.extra! as RescueCentre),
     ),
     GoRoute(
       path: AppRoutes.settings,

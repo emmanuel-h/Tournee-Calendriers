@@ -289,6 +289,28 @@ const matrix = [
   ['read the shared index of streets',
     (uid) => getDoc(doc(phoneOf(env, uid), 'streetParts/69264_0420')),
     [Y, Y, Y, Y, Y, N, Y, N, Y]],
+  ['set a street aside for the CS (« Hors CS »)',
+    (uid) => setDoc(doc(phoneOf(env, uid), 'rescueCentres/villefranche/outside/69264_0100'), {
+      name: 'Rue Pasteur',
+      commune: 'Villefranche-sur-Saône',
+      setBy: uid,
+      setAt: serverTimestamp(),
+    }),
+    [N, N, N, Y, N, N, N, N, N]],
+  ['list the streets set aside for the CS',
+    (uid) => getDocs(collection(phoneOf(env, uid), 'rescueCentres/villefranche/outside')),
+    [N, N, N, Y, N, N, N, N, N]],
+  ['restore a street set aside (« Rétablir »)',
+    async (uid) => {
+      await seed(env, 'rescueCentres/villefranche/outside/69264_0200', {
+        name: 'Rue Gambetta',
+        commune: 'Villefranche-sur-Saône',
+        setBy: 'adminStreets',
+        setAt: at('2026-12-12T09:00:00Z'),
+      });
+      return deleteDoc(doc(phoneOf(env, uid), 'rescueCentres/villefranche/outside/69264_0200'));
+    },
+    [N, N, N, Y, N, N, N, N, N]],
   ['create a new CS',
     (uid) => setDoc(doc(phoneOf(env, uid), 'rescueCentres/anse'), { name: 'CS Anse' }),
     [N, N, N, N, N, Y, N, N, Y]],

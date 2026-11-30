@@ -6,12 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/presentation/centre/centre_notifier.dart';
 import 'package:tournee_calendriers/presentation/centre/centre_state.dart';
+import 'package:tournee_calendriers/presentation/coverage/coverage_notifier.dart';
+import 'package:tournee_calendriers/presentation/coverage/coverage_state.dart';
 import 'package:tournee_calendriers/ui/components/app_buttons.dart';
 import 'package:tournee_calendriers/ui/components/screen_problem.dart';
 import 'package:tournee_calendriers/ui/components/section_header.dart';
 import 'package:tournee_calendriers/ui/l10n/app_localizations.dart';
 import 'package:tournee_calendriers/ui/router/app_routes.dart';
 import 'package:tournee_calendriers/ui/screens/centre/centre_dialogs.dart';
+import 'package:tournee_calendriers/ui/screens/coverage/coverage_words.dart';
 import 'package:tournee_calendriers/ui/theme/app_colors.dart';
 import 'package:tournee_calendriers/ui/theme/app_sizes.dart';
 import 'package:tournee_calendriers/ui/theme/app_typography.dart';
@@ -22,8 +25,8 @@ import 'package:tournee_calendriers/ui/theme/app_typography.dart';
 /// cours » or « Terminée », « Terminer 2026 », « Démarrer 2027 » and
 /// « Rouvrir 2026 » for an admin holding « Campagne »), then SECTEURS, a
 /// tap opening a secteur, and « + Nouveau secteur » for an admin holding
-/// « Secteurs ». COUVERTURE comes with #177. Needs the network: offline it
-/// says so and offers « Réessayer ».
+/// « Secteurs », and COUVERTURE for an admin holding « Rues » (#177).
+/// Needs the network: offline it says so and offers « Réessayer ».
 final class CentreScreen extends ConsumerWidget {
   const CentreScreen({super.key, required this.centre});
 
@@ -123,6 +126,7 @@ final class CentreScreen extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (shown.showsCoverage) _CoverageSummary(centre: centre),
             ],
           ),
         },
@@ -412,6 +416,121 @@ final class _NewSectorTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// COUVERTURE (PLAN §5.22, mockup Centre): « ! 14 rues sans secteur »
+/// over « 412 rues · 398 dans un secteur », « ! 2 chevauchements », or
+/// « ✓ Tout est couvert »; each opens the Couverture. Computed while the
+/// page shows (`coverageProvider`, which the Couverture then reuses).
+final class _CoverageSummary extends ConsumerWidget {
+  const _CoverageSummary({required this.centre});
+
+  final RescueCentre centre;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = AppColors.of(context);
+    final state = ref.watch(coverageProvider(centre));
+    void open() => context.push(AppRoutes.coverage, extra: centre);
+    final rows = switch (state) {
+      CoverageLoading() => [
+        CoverageTile(
+          key: const Key('centre.coverage.loading'),
+          title: l10n.centreCoverageLoading,
+          trailing: const SizedBox(
+            width: AppSizes.minTapTarget,
+            height: AppSizes.minTapTarget,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ),
+      ],
+      CoverageFailed(:final problem) => [
+        CoverageTile(
+          key: const Key('centre.coverage.problem'),
+          title: l10n.centreCoverageHeaderAlone,
+          details: problemWords(l10n, problem),
+          trailing: problem == CoverageProblem.notAllowed
+              ? null
+              : TextButton(
+                  key: const Key('centre.coverage.retry'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.accent,
+                    minimumSize: const Size(
+                      AppSizes.minTapTarget,
+                      AppSizes.minTapTarget,
+                    ),
+                  ),
+                  onPressed: () => unawaited(
+                    ref.read(coverageProvider(centre).notifier).retry(),
+                  ),
+                  child: Text(l10n.retry),
+                ),
+        ),
+      ],
+      final CoverageShown shown => [
+        if (shown.coverage.gaps.isNotEmpty)
+          CoverageTile(
+            key: const Key('centre.coverage.gaps'),
+            leading: const WarningBadge(alert: true),
+            title: l10n.centreCoverageGaps(shown.coverage.gaps.length),
+            details: countsWords(
+              l10n,
+              streets: shown.streets,
+              inSector: shown.inSector,
+            ),
+            trailing: const RowChevron(),
+            onTap: open,
+          ),
+        if (shown.coverage.overlaps.isNotEmpty)
+          CoverageTile(
+            key: const Key('centre.coverage.overlaps'),
+            leading: const WarningBadge(alert: true),
+            title: l10n.centreCoverageOverlaps(shown.coverage.overlaps.length),
+            details: l10n.centreCoverageOverlapsDetail,
+            trailing: const RowChevron(),
+            onTap: open,
+          ),
+        if (shown.allCovered)
+          CoverageTile(
+            key: const Key('centre.coverage.covered'),
+            leading: Icon(
+              Icons.check,
+              size: AppSizes.coverageAlertBadge,
+              color: colors.doneInk,
+            ),
+            title: l10n.centreCoverageAllCovered,
+            details: countsWords(
+              l10n,
+              streets: shown.streets,
+              inSector: shown.inSector,
+            ),
+            trailing: const RowChevron(),
+            onTap: open,
+          ),
+      ],
+    };
+    final names = switch (state) {
+      final CoverageShown shown => shown.communeNames,
+      _ => const <String>[],
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          names.isEmpty
+              ? l10n.centreCoverageHeaderAlone
+              : l10n.centreCoverageHeader(names.join(', ')),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: colors.divider)),
+          ),
+          child: Column(children: rows),
+        ),
+      ],
     );
   }
 }

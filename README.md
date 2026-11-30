@@ -97,7 +97,10 @@ Start screen:
   then « Démarrer 2027 » (confirmed: what is carried over, what starts again) copies the setup
   into the next year, and « Rouvrir 2026 » undoes the end until then (all three with
   « Campagne »). Its secteurs with their members and streets, and « + Nouveau secteur » (with
-  « Secteurs ») with the centre picked. Once the year is ended, Accueil says « Campagne 2026
+  « Secteurs ») with the centre picked. With « Rues », its COUVERTURE: the BAN streets of the
+  communes its secteurs use, « 14 rues sans secteur » and « 2 chevauchements » (numbers in two
+  secteurs), opening the Couverture, where a gap can be set aside « Hors CS » and put back
+  with « Rétablir ». Once the year is ended, Accueil says « Campagne 2026
   terminée » with no « Commencer une tournée », no house can be marked, and only an admin with
   « Rues » still sees ✏, « + Ajouter des rues », « Gérer l'immeuble » and « Restaurer »; each
   phone says « La campagne 2027 a commencé. » once it follows the new year.

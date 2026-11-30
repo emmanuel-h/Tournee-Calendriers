@@ -5,6 +5,7 @@ import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
+import 'package:tournee_calendriers/domain/shared/commune.dart';
 
 import '../../domain/sector/sector_fixtures.dart';
 import '../../support/results.dart';
@@ -64,6 +65,7 @@ void main() {
       int requests = 1,
       bool callerIsActive = true,
       bool ended = true,
+      List<Commune> communes = const [],
     }) => SectorOverview(
       id: SectorId(id),
       number: valueOf(SectorNumber.create(number)),
@@ -73,6 +75,7 @@ void main() {
       pendingRequests: requests,
       callerIsActive: callerIsActive,
       campaignEnded: ended,
+      communes: communes,
     );
 
     test('should keep what « Tous les secteurs » shows of a secteur', () {
@@ -104,6 +107,18 @@ void main() {
       );
 
       expect(running.campaignEnded, isFalse);
+      expect(running.communes, isEmpty);
+    });
+
+    test('should keep the communes it covers, in their order', () {
+      final made = overview(
+        communes: [gleizeCommune.commune, villefrancheCommune.commune],
+      );
+
+      expect(made.communes, [
+        gleizeCommune.commune,
+        villefrancheCommune.commune,
+      ]);
     });
 
     test('should be equal when every field is equal', () {
@@ -120,6 +135,10 @@ void main() {
       expect(overview(), isNot(overview(members: 4)));
       expect(overview(), isNot(overview(requests: 2)));
       expect(overview(), isNot(overview(callerIsActive: false)));
+      expect(
+        overview(),
+        isNot(overview(communes: [villefrancheCommune.commune])),
+      );
     });
 
     test('should name the secteur and its team when printed', () {
@@ -132,6 +151,11 @@ void main() {
         '${overview(callerIsActive: false, ended: false)}',
         'SectorOverview(t12, 12, CS Villefranche, 2026, 3 active, '
             '1 pending, caller out)',
+      );
+      expect(
+        '${overview(communes: [villefrancheCommune.commune, gleizeCommune.commune])}',
+        'SectorOverview(t12, 12, CS Villefranche, 2026 ended, 3 active, '
+            '1 pending, caller in, 69264 69092)',
       );
     });
   });

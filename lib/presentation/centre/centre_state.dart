@@ -280,6 +280,7 @@ final class CentreShown extends CentreState {
     required this.card,
     required List<CentreSectorRow> sectors,
     required this.canCreateSector,
+    this.showsCoverage = false,
     this.run = const CentreIdle(),
   }) : sectors = List.unmodifiable(sectors);
 
@@ -302,6 +303,11 @@ final class CentreShown extends CentreState {
         report.centre.key,
         centreExists: true,
       ),
+      // The Couverture reads the streets « Hors CS », which only « Rues »
+      // may read (PLAN §5.22).
+      showsCoverage:
+          report.sectors.isNotEmpty &&
+          grants.may(Permission.streets, report.centre.key),
     );
   }
 
@@ -317,6 +323,10 @@ final class CentreShown extends CentreState {
   /// « + Nouveau secteur » shows: the admin holds « Secteurs » in the CS.
   final bool canCreateSector;
 
+  /// COUVERTURE shows: the centre has a secteur and the admin holds
+  /// « Rues » in it.
+  final bool showsCoverage;
+
   final CentreRun run;
 
   /// The same page with [run].
@@ -325,6 +335,7 @@ final class CentreShown extends CentreState {
     card: card,
     sectors: sectors,
     canCreateSector: canCreateSector,
+    showsCoverage: showsCoverage,
     run: run,
   );
 
@@ -335,13 +346,21 @@ final class CentreShown extends CentreState {
       other.card == card &&
       sameItems(other.sectors, sectors) &&
       other.canCreateSector == canCreateSector &&
+      other.showsCoverage == showsCoverage &&
       other.run == run;
 
   @override
-  int get hashCode =>
-      Object.hash(name, card, Object.hashAll(sectors), canCreateSector, run);
+  int get hashCode => Object.hash(
+    name,
+    card,
+    Object.hashAll(sectors),
+    canCreateSector,
+    showsCoverage,
+    run,
+  );
 
   @override
   String toString() =>
-      'CentreShown($name, $card, $sectors, create $canCreateSector, $run)';
+      'CentreShown($name, $card, $sectors, create $canCreateSector, '
+      'coverage $showsCoverage, $run)';
 }

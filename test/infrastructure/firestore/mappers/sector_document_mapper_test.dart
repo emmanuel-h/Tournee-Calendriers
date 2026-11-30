@@ -481,6 +481,17 @@ void main() {
       );
     });
 
+    test('should give the communes of the secteur, in their order', () {
+      expect(
+        overviewOf(
+          team(communes: [villefrancheCommune, gleizeCommune]),
+          leaId,
+          campaignEnded: false,
+        ).communes,
+        [villefrancheCommune.commune, gleizeCommune.commune],
+      );
+    });
+
     test('should tell a year that runs', () {
       expect(
         overviewOf(team(), leaId, campaignEnded: false).campaignEnded,

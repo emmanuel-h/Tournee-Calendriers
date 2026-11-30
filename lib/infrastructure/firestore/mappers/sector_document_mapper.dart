@@ -311,6 +311,7 @@ SectorOverview overviewOf(
   activeMembers: sector.activeMembers.length,
   pendingRequests: sector.pendingMembers.length,
   callerIsActive: sector.memberOf(caller)?.isActive ?? false,
+  communes: [for (final commune in sector.communes) commune.commune],
 );
 
 /// The document `joinCodes/{code}` of [sector]: only what the join screen

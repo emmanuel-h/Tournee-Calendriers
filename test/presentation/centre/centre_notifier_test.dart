@@ -169,6 +169,7 @@ void main() {
     final page = shownOf(await shown());
 
     expect(page.canCreateSector, isFalse);
+    expect(page.showsCoverage, isFalse);
     expect(page.card!.canStart, isFalse);
     expect(page.card!.canReopen, isFalse);
     expect(page.card!.ended, isTrue);
@@ -183,6 +184,20 @@ void main() {
 
     expect(page.card!.canEnd, isFalse);
     expect(page.canCreateSector, isTrue);
+  });
+
+  test('should show COUVERTURE with « Rues » in the CS', () async {
+    admins = FakeAdminStatus(
+      phoneGrants: grantsInVillefranche({Permission.streets}),
+    );
+
+    expect(shownOf(await shown()).showsCoverage, isTrue);
+  });
+
+  test('should show no COUVERTURE in a centre without secteur', () async {
+    directory.overviews = [];
+
+    expect(shownOf(await shown()).showsCoverage, isFalse);
   });
 
   test('should offer no « Rouvrir » once a start is cut off, only '
@@ -565,6 +580,7 @@ void main() {
       );
       CentreShown page({
         bool create = true,
+        bool coverage = true,
         CentreRun run = const CentreIdle(),
       }) => CentreShown(
         name: 'CS Villefranche',
@@ -573,10 +589,13 @@ void main() {
           CentreSectorRow(id: _t49, number: 49, members: 5, streets: 38),
         ],
         canCreateSector: create,
+        showsCoverage: coverage,
         run: run,
       );
 
       expect(page(), page());
+      expect(page(), isNot(page(coverage: false)));
+      expect(page().withRun(const CentreIdle()).showsCoverage, isTrue);
       expect(page().hashCode, page().hashCode);
       expect(page(), isNot(page(create: false)));
       expect(page(), isNot(page(run: const CentreRunning(CentreAction.end))));

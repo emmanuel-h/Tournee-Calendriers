@@ -37,9 +37,11 @@ import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
+import 'package:tournee_calendriers/domain/street/street_name.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
 import 'package:tournee_calendriers/domain/street/unreadable_street.dart';
 import 'package:tournee_calendriers/domain/street/visit_status.dart';
+import 'package:tournee_calendriers/domain/street_coverage/centre_coverage.dart';
 import 'package:tournee_calendriers/presentation/dependencies.dart';
 
 import '../application/use_cases/street_fixtures.dart';
@@ -69,6 +71,7 @@ import '../support/fakes/fake_member_account.dart';
 import '../support/fakes/fake_my_sectors_store.dart';
 import '../support/fakes/fake_offline_map_store.dart';
 import '../support/fakes/fake_open_round_store.dart';
+import '../support/fakes/fake_outside_streets.dart';
 import '../support/fakes/fake_pending_sync.dart';
 import '../support/fakes/fake_phone_cache_reset.dart';
 import '../support/fakes/fake_phone_settings.dart';
@@ -117,6 +120,7 @@ void main() {
   late FakeRoundLedger ledger;
   late FakeStreetPartIndex index;
   late FakeCampaignStore campaigns;
+  late FakeOutsideStreets outside;
   late ProviderContainer container;
 
   /// Every port bound to the fakes, the member on the phone being
@@ -146,6 +150,7 @@ void main() {
     roundLedgerProvider.overrideWithValue(ledger),
     streetPartIndexProvider.overrideWithValue(index),
     campaignStoreProvider.overrideWithValue(campaigns),
+    outsideStreetsProvider.overrideWithValue(outside),
     // The indexes of `2`…`7` in the alphabet: the code `234567`.
     randomProvider.overrideWithValue(ScriptedRandom([23, 24, 25, 26, 27, 28])),
   ];
@@ -194,6 +199,7 @@ void main() {
     ledger = FakeRoundLedger();
     index = FakeStreetPartIndex();
     campaigns = FakeCampaignStore();
+    outside = FakeOutsideStreets();
     // A ProviderContainer is what a ProviderScope holds, without widgets:
     // the overrides bind the ports to the fakes.
     container = ProviderContainer(overrides: overridesAs(lea));
@@ -232,6 +238,7 @@ void main() {
       'ReminderScheduler': reminderSchedulerProvider,
       'ReminderPreferences': reminderPreferencesProvider,
       'CampaignStore': campaignStoreProvider,
+      'OutsideStreets': outsideStreetsProvider,
     };
     ports.forEach((name, port) {
       test('should name $name when nobody bound it', () {
@@ -860,6 +867,44 @@ void main() {
       expect(report.sectors.single.overview.id, sector12.id);
       expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);
       expect(campaigns.steps, contains('factsOf t12 2026'));
+    });
+
+    test('should read the Couverture of a centre with the bound '
+        'directory, account, campaigns, BAN and streets set aside', () async {
+      final read = valueOf(
+        await container.read(readCoverageProvider)(csVillefranche),
+      );
+
+      expect(read.admin, MemberId('uid-lea'));
+      expect(sectorDirectory.allAsked, [MemberId('uid-lea')]);
+      expect(outside.calls, ['of villefranche']);
+    });
+
+    test('should set a street aside and put it back with the bound account, '
+        'streets set aside and clock', () async {
+      final gap = CoverageGap(
+        street: BanStreetId('69264_0100'),
+        name: valueOf(StreetName.create('Rue Pasteur')),
+        commune: villefrancheCommune.commune,
+        numbers: const WholeStreetGap(22),
+      );
+
+      final set = valueOf(
+        await container.read(setStreetOutsideProvider)(csVillefranche, gap),
+      );
+      valueOf(
+        await container.read(restoreOutsideStreetProvider)(
+          csVillefranche,
+          gap.street,
+        ),
+      );
+
+      expect(set.setAt, twoPm);
+      expect(outside.calls, [
+        'setAside villefranche 69264_0100 Rue Pasteur Villefranche-sur-Saône '
+            'by uid-lea',
+        'restore villefranche 69264_0100',
+      ]);
     });
 
     test('should end and reopen a year with the bound directory, account '

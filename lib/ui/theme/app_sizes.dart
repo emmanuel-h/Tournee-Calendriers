@@ -394,6 +394,11 @@ abstract final class AppSizes {
   /// The corners of the « Bilan »'s figures.
   static const roundCardRadius = 16.0;
 
+  /// The amber « ! » before « SANS SECTEUR » and « CHEVAUCHEMENTS » of the
+  /// Couverture, and the red one of the CS page's COUVERTURE rows.
+  static const coverageWarnBadge = 22.0;
+  static const coverageAlertBadge = 28.0;
+
   /// The CAMPAGNE card of the CS page and the « Campagne 2026 terminée »
   /// card of Accueil (PLAN §5.22): their corners, and the grey square of
   /// « ■ Terminée » (the green dot of « ● En cours » is [roundDot]).

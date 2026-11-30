@@ -25,6 +25,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:tournee_calendriers/application/ports/address_directory.dart';
 import 'package:tournee_calendriers/application/ports/commune_search.dart';
 import 'package:tournee_calendriers/bootstrap/bootstrap.dart';
 import 'package:tournee_calendriers/bootstrap/firebase.dart';
@@ -32,7 +33,10 @@ import 'package:tournee_calendriers/bootstrap/firebase_options.dart';
 import 'package:tournee_calendriers/domain/shared/commune.dart';
 import 'package:tournee_calendriers/domain/shared/geo_point.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/street_id.dart';
+import 'package:tournee_calendriers/domain/street/street_name.dart';
 
+import '../test/support/fakes/fake_address_directory.dart';
 import '../test/support/fakes/fake_commune_search.dart';
 
 /// The value of [result], which the test data guarantees.
@@ -209,7 +213,8 @@ void main() {
 
   testWidgets(
     'should let an admin of the CS create a secteur in it, visit and join '
-    'another one, end the CS\'s year and start the next; give the super '
+    'another one, end the CS\'s year, set a street aside from its '
+    'Couverture and put it back, and start the next; give the super '
     'admin no power over secteurs, but let them add an admin and remove '
     'them, and create a new CS with its first secteur; and offer nothing '
     'once admins/{uid} is removed',
@@ -221,6 +226,25 @@ void main() {
       // secteur » needs no network outside the emulators.
       await bootstrap(
         storage: storage,
+        // The BAN played by a fake too: Villefranche has one street, in no
+        // secteur, for the Couverture (#177).
+        addressDirectory: FakeAddressDirectory(
+          communes: {
+            '69264': Ok(
+              CommuneStreets(
+                commune: _villefranche,
+                streets: [
+                  DirectoryStreet(
+                    id: BanStreetId('69264_0100'),
+                    name: _ok(StreetName.create('Rue Pasteur')),
+                    numberCount: 22,
+                  ),
+                ],
+                skippedStreets: 0,
+              ),
+            ),
+          },
+        ),
         communeSearch: FakeCommuneSearch(
           answers: {
             'Villef': Ok([
@@ -329,6 +353,25 @@ void main() {
       await _waitFor(tester, find.text('Démarrer 2027'));
       expect(find.textContaining('Par Sam, le '), findsOneWidget);
       expect(find.text('Rouvrir 2026'), findsOneWidget);
+
+      // COUVERTURE (#177): Rue Pasteur is in no secteur. Set aside « Hors
+      // CS » from its sheet, then put back, through the real rules.
+      await _waitFor(tester, find.text('1 rue sans secteur'));
+      await _tap(tester, const Key('centre.coverage.gaps'));
+      await _waitFor(tester, find.text('SANS SECTEUR (1)'));
+      await _tap(tester, const ValueKey('coverage.gap.69264_0100.actions'));
+      await _tap(tester, const Key('coverage.setAside'));
+      await _waitFor(tester, find.text('Hors CS (1)'));
+      expect(find.text('Rue Pasteur'), findsNothing);
+      await _tap(tester, const Key('coverage.outside'));
+      expect(find.textContaining('par vous, le '), findsOneWidget);
+      await _tap(tester, const ValueKey('outside.69264_0100.restore'));
+      await _waitFor(tester, find.text("Aucune rue n'est hors CS."));
+      await tester.tap(find.byTooltip('Retour'));
+      await tester.pumpAndSettle();
+      expect(find.text('SANS SECTEUR (1)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Retour'));
+      await tester.pumpAndSettle();
 
       // The 12's Accueil: « Campagne 2026 terminée », no tournée to start.
       await _tap(tester, const ValueKey('centre.sector.e2eSector12'));

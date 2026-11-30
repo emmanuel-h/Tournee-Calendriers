@@ -1537,7 +1537,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get privacyAccountBody =>
-      'L\'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l\'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l\'année d\'une campagne, l\'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l\'année les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.';
+      'L\'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l\'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l\'année d\'une campagne, l\'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l\'année les efface. Quand un administrateur met une rue « hors CS », l\'identifiant de son compte et la date sont enregistrés avec la rue, lisibles par les administrateurs de son centre de secours qui gèrent ses rues ; rétablir la rue les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.';
 
   @override
   String get privacyDataTitle => 'Données enregistrées';
@@ -4132,4 +4132,224 @@ class AppLocalizationsFr extends AppLocalizations {
   String campaignStarted(int year) {
     return 'La campagne $year a commencé.';
   }
+
+  @override
+  String get coverageTitle => 'Couverture';
+
+  @override
+  String coverageSubtitle(String centre, int year) {
+    return '$centre · campagne $year';
+  }
+
+  @override
+  String coverageStreets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rues',
+      one: '1 rue',
+      zero: 'Aucune rue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String coverageInSector(int count) {
+    return '$count dans un secteur';
+  }
+
+  @override
+  String coverageOutsideCount(int count) {
+    return '$count hors CS';
+  }
+
+  @override
+  String coverageLine(String first, String second) {
+    return '$first · $second';
+  }
+
+  @override
+  String coverageGapsHeader(int count) {
+    return 'Sans secteur ($count)';
+  }
+
+  @override
+  String coverageOverlapsHeader(int count) {
+    return 'Chevauchements ($count)';
+  }
+
+  @override
+  String coverageNumbers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count numéros',
+      one: '1 numéro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String coverageWholeStreet(String numbers) {
+    return 'Toute la rue · $numbers';
+  }
+
+  @override
+  String coverageSpanOdd(String first, String last) {
+    return 'Impairs $first–$last';
+  }
+
+  @override
+  String coverageSpanEven(String first, String last) {
+    return 'Pairs $first–$last';
+  }
+
+  @override
+  String coverageSpanBoth(String first, String last) {
+    return 'N° $first–$last';
+  }
+
+  @override
+  String coverageSpanOne(String number) {
+    return 'N° $number';
+  }
+
+  @override
+  String coverageSeeMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Voir les $count autres',
+      one: 'Voir l\'autre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String coverageGapActions(String street) {
+    return 'Que faire de $street';
+  }
+
+  @override
+  String coverageSectorsAnd(String first, String last) {
+    return '$first et $last';
+  }
+
+  @override
+  String coverageOutsideRow(int count) {
+    return 'Hors CS ($count)';
+  }
+
+  @override
+  String get coverageOutsideRowDetail => 'Rues mises de côté, plus signalées';
+
+  @override
+  String coverageGapSheetSubtitle(String details) {
+    return 'Sans secteur · $details';
+  }
+
+  @override
+  String get coverageSetAside => 'Hors CS';
+
+  @override
+  String get coverageSetAsideDetail =>
+      'Ne plus la signaler (un autre CS, personne n\'y habite)';
+
+  @override
+  String get coverageOffline =>
+      'Pas de réseau : la couverture ne peut pas être calculée.';
+
+  @override
+  String get coverageUnavailable =>
+      'La Base Adresse Nationale ne répond pas. Réessayez plus tard.';
+
+  @override
+  String get coverageNotAllowed =>
+      'Vous n\'avez plus la permission « Rues » dans ce centre.';
+
+  @override
+  String get coverageOutsideTitle => 'Hors CS';
+
+  @override
+  String coverageOutsideSubtitle(String centre) {
+    return '$centre · plus signalées dans Couverture';
+  }
+
+  @override
+  String get coverageOutsideIntro =>
+      'Ces rues ne comptent plus comme « sans secteur ». Rétablissez-en une pour la signaler à nouveau.';
+
+  @override
+  String get coverageOutsideNone => 'Aucune rue n\'est hors CS.';
+
+  @override
+  String coverageOutsideBy(String commune, String name, DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$commune · par $name, le $dayString';
+  }
+
+  @override
+  String coverageOutsideByMe(String commune, DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$commune · par vous, le $dayString';
+  }
+
+  @override
+  String coverageOutsideOn(String commune, DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat.MMMd(localeName);
+    final String dayString = dayDateFormat.format(day);
+
+    return '$commune · le $dayString';
+  }
+
+  @override
+  String get coverageRestore => 'Rétablir';
+
+  @override
+  String coverageRestoreSemantics(String street) {
+    return 'Rétablir $street';
+  }
+
+  @override
+  String centreCoverageHeader(String communes) {
+    return 'Couverture · $communes';
+  }
+
+  @override
+  String get centreCoverageHeaderAlone => 'Couverture';
+
+  @override
+  String centreCoverageGaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rues sans secteur',
+      one: '1 rue sans secteur',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String centreCoverageOverlaps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chevauchements',
+      one: '1 chevauchement',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get centreCoverageOverlapsDetail => 'des numéros dans deux secteurs';
+
+  @override
+  String get centreCoverageAllCovered => 'Tout est couvert';
+
+  @override
+  String get centreCoverageLoading => 'Calcul de la couverture…';
 }

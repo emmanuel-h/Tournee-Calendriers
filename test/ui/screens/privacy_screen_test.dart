@@ -67,6 +67,16 @@ void main() {
         "de son centre de secours\u00a0; rouvrir l'année les efface.",
       ),
     );
+    // Setting a street aside keeps who did it, and when (#177).
+    expect(
+      arb['privacyAccountBody'],
+      contains(
+        'Quand un administrateur met une rue «\u00a0hors CS\u00a0», '
+        "l'identifiant de son compte et la date sont enregistrés avec la "
+        'rue, lisibles par les administrateurs de son centre de secours qui '
+        'gèrent ses rues\u00a0; rétablir la rue les efface.',
+      ),
+    );
     // French typography: a non-breaking space before « : ».
     expect(arb['privacyDataBody'], contains('secteur : les numéros'));
   });

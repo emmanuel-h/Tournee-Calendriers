@@ -75,6 +75,12 @@ abstract final class AppRoutes {
   /// The CS page (§5.22), pushed by a centre's header of « Tous les
   /// secteurs » with the centre (a `RescueCentre`) as `extra`.
   static const centre = '/tous-les-secteurs/centre';
+
+  /// The Couverture of a CS (§5.22), pushed from its page with the centre
+  /// (a `RescueCentre`) as `extra`, and its « Hors CS » list, pushed from
+  /// it the same way.
+  static const coverage = '/tous-les-secteurs/centre/couverture';
+  static const coverageOutside = '/tous-les-secteurs/centre/couverture/hors-cs';
   static const settings = '/parametres';
 
   /// « Confidentialité », pushed from Paramètres.

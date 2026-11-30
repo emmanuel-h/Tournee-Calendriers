@@ -359,6 +359,27 @@ service cloud.firestore {
         && isCentreKey(centreKey)
         && hasExactly(request.resource.data, ['name'])
         && isName(request.resource.data.name, 80);
+
+      // « Hors CS » (#177, PLAN §5.22): a BAN street set aside for the CS,
+      // so its Couverture no longer counts it « sans secteur », with the
+      // street's name and commune, who set it aside (the caller) and when
+      // (the server's time: the Couverture needs the network anyway). Only
+      // an admin holding « Rues » in the CS reads, creates and deletes one
+      // (« Rétablir »), not a field of the CS's document, which anyone
+      // signed in reads. Never changed: setting a street aside again leaves
+      // it as it is (FirestoreOutsideStreets).
+      match /outside/{banId} {
+        allow read, delete: if hasPermission(centreKey, 'streets');
+        allow create: if hasPermission(centreKey, 'streets')
+          && banId.size() <= 100
+          && hasExactly(request.resource.data, ['name', 'commune', 'setBy', 'setAt'])
+          && isName(request.resource.data.name, 150)
+          && hasAtMost(request.resource.data.commune, 150)
+          && isTrimmed(request.resource.data.commune)
+          && request.resource.data.commune != ''
+          && request.resource.data.setBy == uid()
+          && request.resource.data.setAt == request.time;
+      }
     }
 
     match /sectorKeys/{key} {

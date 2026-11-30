@@ -2847,6 +2847,45 @@ end together, so no secteur is ever on another year than its CS.
   - **Instrumented:** `admin_test.dart` ends and starts the CS Villefranche's year through the
     real rules (the CS page, the 12's Accueil once ended, the snackbar, « Secteur 12 · 2027 »).
 
+- **Delivered in #177 (T6.5, 2026-11-30)**, mockups Couverture, CoverageGap, CoverageOutside and
+  Centre's COUVERTURE:
+  - **Domain** (`domain/street_coverage/`): `CentreCoverage` compares the BAN streets of each
+    commune (`BanStreet`: id, name, the BAN's count) with what each secteur holds of them
+    (`SectorHolding`: its number and `StreetPart`; one holding « Rien » holds nothing, a secteur
+    listed twice counts once). A street no secteur holds is a gap whole (`WholeStreetGap`, the
+    BAN's count; a place with no number is no gap and is not counted); one held whole by a
+    single secteur is covered, both without its numbers (`needsNumbers`); otherwise its numbers
+    are compared: those in no part are a gap (`SomeNumbersGap`, or whole when none is held),
+    those in two parts or more an overlap with every secteur holding one. `NumberSpan` sums
+    numbers up (side, first, last, count: « Impairs 31–45 · 8 numéros », « N° 1–40 »), one row
+    per street even when its numbers are in several stretches. A street « Hors CS » is no gap
+    (its overlaps stay). Commune card: streets with a number or held, those held, those set
+    aside and held by none. `setAside` / `restore` compute it again without the BAN.
+    `OutsideStreet` (id, name, commune name, who, when, their admin name).
+  - **Application:** `ReadCoverage(centre)` reads the CS's secteurs (now with their communes,
+    `SectorOverview.communes`), each one's streets in its year (`CampaignStore.streetsOf`) and
+    the streets set aside (`OutsideStreets` port) from the server, the communes picked plus
+    those of the secteurs' BAN streets (Corbeille and streets typed by hand left out) from the
+    BAN (`AddressDirectory.streetsOf`), and the numbers only of the streets `needsNumbers` asks
+    for; a commune or a street the BAN does not know is left out. `SetStreetOutside`,
+    `RestoreOutsideStreet`. Failures: `noNetwork`, `serviceUnavailable` (the BAN), `notAllowed`.
+  - **Data:** `rescueCentres/{centreKey}/outside/{banId}` (§6.2, rules §8.2).
+  - **Screens:** the CS page shows COUVERTURE (« Couverture · Villefranche-sur-Saône ») to an
+    admin holding « Rues » in a CS with a secteur, computed while the page shows: « Calcul de la
+    couverture… », then « ! 14 rues sans secteur » over « 412 rues · 398 dans un secteur », « ! 2
+    chevauchements » over « des numéros dans deux secteurs », or « ✓ Tout est couvert » over
+    the counts, each opening the Couverture; a failure says it with « Réessayer ». The
+    Couverture: « Couverture » over « CS Villefranche · campagne 2026 », a card per commune, « !
+    SANS SECTEUR (n) » (three gaps, then « Voir les n autres » / « Voir l'autre » showing the
+    rest in place; « · Gleizé » after a gap's details only when the CS spans several communes),
+    each gap's row and « + ▾ » opening its sheet (« Rue Pasteur », « Sans secteur · toute la rue ·
+    22 numéros », « Hors CS » only until #178), « ! CHEVAUCHEMENTS (n) » (« N° 1–40 · Secteur 49
+    et Secteur 50 », not tappable until #178), « Hors CS (n) › ». « Hors CS »: the text, each
+    street « Villefranche-sur-Saône · par Léa, le 12 déc. » (« par vous », or no name when the
+    admin is gone) with « Rétablir », the latest first; « Aucune rue n'est hors CS. » when
+    empty. A street being set aside or put back shows a progress; a refusal or no network is a
+    snackbar. « Rues dans un secteur » and every action of #178 are left out.
+
 ### 5.23 Rôles et permissions (M12, to build before §5.22)
 
 Decided with the user 2026-11-17 (ASCII in the terminal, then mockups SettingsSuper, Admins, AdminsMenu, AdminEdit, AdminRemove, CreateCentre, TeamDelete, and CentreEnded's « Rouvrir », approved by the user the same day; the super admin's own row has a ⋮ with « Modifier » only, for their own CS grants). Replaces
@@ -3999,6 +4038,8 @@ admins/{uid}                                      ← #179 (5.23): { name, added
     global: ['admins', 'centres'] }                 console; `get` by anyone signed in
 rescueCentres/{centreKey}                         ← "villefranche"; the CS picker lists these
     name: "CS Villefranche"
+  outside/{banId}                                 ← #177 (5.22): a street set aside « Hors CS »;
+    name, commune, setBy, setAt                      read, created, deleted by « Rues » in the CS
 sectorKeys/{centreKey}_{number}                   ← "villefranche_49": guarantees number + CS is unique;
     sectorId                                         read by admins only (#147)
 openSectors/{uid}                                 ← #147: the secteur this account's phone has open,
@@ -4396,6 +4437,10 @@ photo of the QR) is even more likely. So **knowing a code must not be enough**:
   (refused); it tells nothing of a secteur that exists. Nothing on the marking path reads
   either: offline, the index is read from the phone's copy or not at all, as before.
 - `rescueCentres`: readable by signed-in users (station names only), create-only.
+- `rescueCentres/{centreKey}/outside/{banId}` (« Hors CS », #177): read, created and deleted
+  only by an admin holding « Rues » in that CS; created with exactly `name` (a street name, 150),
+  `commune` (trimmed, 1–150), `setBy` the caller and `setAt` the server's time; never updated
+  (setting a street aside again leaves it, `FirestoreOutsideStreets` reads it in a transaction).
 - **A name per secteur, unique in it** (#148, decided 2026-11-11, 5.16). `sectors/{id}/names/
   {key}` holds each member's name under its key: `nameKey(name)` in the rules works out
   `MemberName.key` (`replace` of the accented letters in both cases and of the separators,
@@ -4822,6 +4867,9 @@ Rules fixed in T2.4 (`firebase/firestore.rules`, emulator tests in `firebase/tes
 - **Administrators (#179, 5.23):** an admin's document holds the name the super admin gives
   them and the CS they hold permissions in, readable by any signed-in account (« · admin »).
   « Compte » of `PRIVACY.md` and Confidentialité says so (drafted for the user's review).
+- **Hors CS (#177, 5.22):** a street set aside keeps the uid of the admin who did it and the
+  date, read by the CS's admins holding « Rues » only; « Rétablir » deletes it. One sentence of
+  « Compte » says so (drafted for the user's review).
 - **Location:** the phone's position is used only on screen ("locate me"), never stored or
   sent. Permission is asked when the button is first tapped.
 - Firestore region: `europe-west` (EU).

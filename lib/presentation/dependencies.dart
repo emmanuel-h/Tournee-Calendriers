@@ -25,6 +25,7 @@ import 'package:tournee_calendriers/application/ports/member_account.dart';
 import 'package:tournee_calendriers/application/ports/my_sectors_store.dart';
 import 'package:tournee_calendriers/application/ports/offline_map_store.dart';
 import 'package:tournee_calendriers/application/ports/open_round_store.dart';
+import 'package:tournee_calendriers/application/ports/outside_streets.dart';
 import 'package:tournee_calendriers/application/ports/pending_sync.dart';
 import 'package:tournee_calendriers/application/ports/phone_cache_reset.dart';
 import 'package:tournee_calendriers/application/ports/phone_settings.dart';
@@ -46,6 +47,7 @@ import 'package:tournee_calendriers/application/use_cases/calendars.dart';
 import 'package:tournee_calendriers/application/use_cases/campaigns.dart';
 import 'package:tournee_calendriers/application/use_cases/change_street_part.dart';
 import 'package:tournee_calendriers/application/use_cases/choose_start_point.dart';
+import 'package:tournee_calendriers/application/use_cases/coverage.dart';
 import 'package:tournee_calendriers/application/use_cases/create_sector.dart';
 import 'package:tournee_calendriers/application/use_cases/describe_building.dart';
 import 'package:tournee_calendriers/application/use_cases/download_sector.dart';
@@ -175,6 +177,11 @@ final adminDirectoryProvider = Provider<AdminDirectory>(
 /// new one (PLAN §5.10).
 final campaignStoreProvider = Provider<CampaignStore>(
   (ref) => _unbound('CampaignStore'),
+);
+
+/// The streets an admin set aside for a CS (« Hors CS », PLAN §5.22).
+final outsideStreetsProvider = Provider<OutsideStreets>(
+  (ref) => _unbound('OutsideStreets'),
 );
 
 /// The streets of a secteur as the server has them, for its download
@@ -598,6 +605,28 @@ final readCentreProvider = Provider(
     ref.watch(memberAccountProvider),
     ref.watch(campaignStoreProvider),
   ),
+);
+
+/// The Couverture of a CS (PLAN §5.22): read on demand, a gap set aside
+/// « Hors CS », a street put back.
+final readCoverageProvider = Provider(
+  (ref) => ReadCoverage(
+    ref.watch(sectorDirectoryProvider),
+    ref.watch(memberAccountProvider),
+    ref.watch(campaignStoreProvider),
+    ref.watch(addressDirectoryProvider),
+    ref.watch(outsideStreetsProvider),
+  ),
+);
+final setStreetOutsideProvider = Provider(
+  (ref) => SetStreetOutside(
+    ref.watch(memberAccountProvider),
+    ref.watch(outsideStreetsProvider),
+    ref.watch(clockProvider),
+  ),
+);
+final restoreOutsideStreetProvider = Provider(
+  (ref) => RestoreOutsideStreet(ref.watch(outsideStreetsProvider)),
 );
 final rollOverSectorProvider = Provider(
   (ref) => RollOverSector(ref.watch(campaignStoreProvider)),

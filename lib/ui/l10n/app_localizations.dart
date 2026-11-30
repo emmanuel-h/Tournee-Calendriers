@@ -2251,7 +2251,7 @@ abstract class AppLocalizations {
   /// Privacy page: the account (PLAN §8.3): its section of PRIVACY.md, word for word.
   ///
   /// In fr, this message translates to:
-  /// **'L\'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l\'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l\'année d\'une campagne, l\'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l\'année les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.'**
+  /// **'L\'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l\'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l\'année d\'une campagne, l\'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l\'année les efface. Quand un administrateur met une rue « hors CS », l\'identifiant de son compte et la date sont enregistrés avec la rue, lisibles par les administrateurs de son centre de secours qui gèrent ses rues ; rétablir la rue les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.'**
   String get privacyAccountBody;
 
   /// Privacy page: section about the data stored.
@@ -5672,6 +5672,252 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'La campagne {year} a commencé.'**
   String campaignStarted(int year);
+
+  /// Title of the Couverture of a CS (Couverture mockup), pushed from COUVERTURE on the CS page.
+  ///
+  /// In fr, this message translates to:
+  /// **'Couverture'**
+  String get coverageTitle;
+
+  /// Under « Couverture »: the CS and its year.
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} · campagne {year}'**
+  String coverageSubtitle(String centre, int year);
+
+  /// Start of a commune's card: its streets counted (412 rues).
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =0{Aucune rue} =1{1 rue} other{{count} rues}}'**
+  String coverageStreets(int count);
+
+  /// On a commune's card: the streets a secteur holds, all or part.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count} dans un secteur'**
+  String coverageInSector(int count);
+
+  /// On a commune's card: the streets set aside in no secteur.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count} hors CS'**
+  String coverageOutsideCount(int count);
+
+  /// Two facts side by side (« 412 rues · 393 dans un secteur »).
+  ///
+  /// In fr, this message translates to:
+  /// **'{first} · {second}'**
+  String coverageLine(String first, String second);
+
+  /// Header of the gaps of the Couverture (shown in capitals, after an amber « ! »).
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans secteur ({count})'**
+  String coverageGapsHeader(int count);
+
+  /// Header of the overlaps of the Couverture (shown in capitals, after an amber « ! »).
+  ///
+  /// In fr, this message translates to:
+  /// **'Chevauchements ({count})'**
+  String coverageOverlapsHeader(int count);
+
+  /// How many numbers a gap holds.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 numéro} other{{count} numéros}}'**
+  String coverageNumbers(int count);
+
+  /// Under a gap no secteur holds any number of.
+  ///
+  /// In fr, this message translates to:
+  /// **'Toute la rue · {numbers}'**
+  String coverageWholeStreet(String numbers);
+
+  /// Odd numbers from first to last, of a gap or an overlap.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impairs {first}–{last}'**
+  String coverageSpanOdd(String first, String last);
+
+  /// Even numbers from first to last.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pairs {first}–{last}'**
+  String coverageSpanEven(String first, String last);
+
+  /// Numbers of both sides from first to last.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° {first}–{last}'**
+  String coverageSpanBoth(String first, String last);
+
+  /// One number alone, of a gap or an overlap.
+  ///
+  /// In fr, this message translates to:
+  /// **'N° {number}'**
+  String coverageSpanOne(String number);
+
+  /// Under the first three gaps: shows the others.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{Voir l\'autre} other{Voir les {count} autres}}'**
+  String coverageSeeMore(int count);
+
+  /// Screen-reader name of the « + ▾ » button of a gap.
+  ///
+  /// In fr, this message translates to:
+  /// **'Que faire de {street}'**
+  String coverageGapActions(String street);
+
+  /// Joins the last secteur of an overlap (« Secteur 49 et Secteur 50 »).
+  ///
+  /// In fr, this message translates to:
+  /// **'{first} et {last}'**
+  String coverageSectorsAnd(String first, String last);
+
+  /// Row of the Couverture opening the « Hors CS » list.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors CS ({count})'**
+  String coverageOutsideRow(int count);
+
+  /// Under « Hors CS (5) ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Rues mises de côté, plus signalées'**
+  String get coverageOutsideRowDetail;
+
+  /// Under the street's name in the sheet of a gap (CoverageGap mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Sans secteur · {details}'**
+  String coverageGapSheetSubtitle(String details);
+
+  /// Row of the sheet of a gap: set the street aside for the CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors CS'**
+  String get coverageSetAside;
+
+  /// Under « Hors CS » in the sheet of a gap.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ne plus la signaler (un autre CS, personne n\'y habite)'**
+  String get coverageSetAsideDetail;
+
+  /// The Couverture (or its rows on the CS page) without network.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pas de réseau : la couverture ne peut pas être calculée.'**
+  String get coverageOffline;
+
+  /// The Couverture when the BAN fails.
+  ///
+  /// In fr, this message translates to:
+  /// **'La Base Adresse Nationale ne répond pas. Réessayez plus tard.'**
+  String get coverageUnavailable;
+
+  /// The Couverture, or a snackbar, when the server refused it: the phone no longer holds « Rues » in the CS.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous n\'avez plus la permission « Rues » dans ce centre.'**
+  String get coverageNotAllowed;
+
+  /// Title of the list of the streets set aside (CoverageOutside mockup).
+  ///
+  /// In fr, this message translates to:
+  /// **'Hors CS'**
+  String get coverageOutsideTitle;
+
+  /// Under « Hors CS ».
+  ///
+  /// In fr, this message translates to:
+  /// **'{centre} · plus signalées dans Couverture'**
+  String coverageOutsideSubtitle(String centre);
+
+  /// Text at the top of the « Hors CS » list.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ces rues ne comptent plus comme « sans secteur ». Rétablissez-en une pour la signaler à nouveau.'**
+  String get coverageOutsideIntro;
+
+  /// The « Hors CS » list when no street is set aside.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune rue n\'est hors CS.'**
+  String get coverageOutsideNone;
+
+  /// Under a street set aside: its commune, who and when.
+  ///
+  /// In fr, this message translates to:
+  /// **'{commune} · par {name}, le {day}'**
+  String coverageOutsideBy(String commune, String name, DateTime day);
+
+  /// Under a street the admin on the phone set aside.
+  ///
+  /// In fr, this message translates to:
+  /// **'{commune} · par vous, le {day}'**
+  String coverageOutsideByMe(String commune, DateTime day);
+
+  /// Under a street set aside by an admin whose name is not known.
+  ///
+  /// In fr, this message translates to:
+  /// **'{commune} · le {day}'**
+  String coverageOutsideOn(String commune, DateTime day);
+
+  /// Button of a street set aside: counts it « sans secteur » again.
+  ///
+  /// In fr, this message translates to:
+  /// **'Rétablir'**
+  String get coverageRestore;
+
+  /// Screen-reader name of « Rétablir ».
+  ///
+  /// In fr, this message translates to:
+  /// **'Rétablir {street}'**
+  String coverageRestoreSemantics(String street);
+
+  /// Header of COUVERTURE on the CS page (shown in capitals).
+  ///
+  /// In fr, this message translates to:
+  /// **'Couverture · {communes}'**
+  String centreCoverageHeader(String communes);
+
+  /// Header of COUVERTURE on the CS page while the communes are not known.
+  ///
+  /// In fr, this message translates to:
+  /// **'Couverture'**
+  String get centreCoverageHeaderAlone;
+
+  /// Row of COUVERTURE on the CS page: the gaps.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 rue sans secteur} other{{count} rues sans secteur}}'**
+  String centreCoverageGaps(int count);
+
+  /// Row of COUVERTURE on the CS page: the overlaps.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 chevauchement} other{{count} chevauchements}}'**
+  String centreCoverageOverlaps(int count);
+
+  /// Under « 2 chevauchements » on the CS page.
+  ///
+  /// In fr, this message translates to:
+  /// **'des numéros dans deux secteurs'**
+  String get centreCoverageOverlapsDetail;
+
+  /// Row of COUVERTURE on the CS page with no gap and no overlap, after a ✓.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout est couvert'**
+  String get centreCoverageAllCovered;
+
+  /// Row of COUVERTURE on the CS page while the server and the BAN are asked.
+  ///
+  /// In fr, this message translates to:
+  /// **'Calcul de la couverture…'**
+  String get centreCoverageLoading;
 }
 
 class _AppLocalizationsDelegate

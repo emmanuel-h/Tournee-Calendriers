@@ -373,7 +373,9 @@ void main() {
 
     expect(find.byType(PrivacyScreen), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'Confidentialité'), findsOneWidget);
-    expect(find.text('DONNÉES ENREGISTRÉES'), findsOneWidget);
+    // Its first section: the longer « Compte » (#177) pushes the next
+    // ones below the screen of the test.
+    expect(find.text('COMPTE'), findsOneWidget);
   });
 
   group('Écrire au développeur (PLAN §5.9, #118)', () {

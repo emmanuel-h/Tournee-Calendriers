@@ -1,11 +1,11 @@
 # Politique de confidentialité — Tournée Calendriers
 
 Application Android `fr.mandarine.tourneecalendriers`, pour la tournée des calendriers des
-sapeurs-pompiers. Mise à jour le 29 novembre 2026.
+sapeurs-pompiers. Mise à jour le 30 novembre 2026.
 
 ## Compte
 
-L'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l'année d'une campagne, l'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l'année les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.
+L'appli ne demande ni adresse e-mail ni numéro de téléphone. Au premier lancement, elle crée un compte anonyme. Vos coéquipiers voient seulement le prénom que vous avez tapé. Un administrateur est enregistré avec le nom que lui donne le super administrateur et les centres de secours où il agit, lisibles par tout compte de l'appli : ses coéquipiers voient « admin » à côté de son prénom. Quand un administrateur termine l'année d'une campagne, l'identifiant de son compte et la date sont enregistrés avec cette année, lisibles par les membres du secteur et les administrateurs de son centre de secours ; rouvrir l'année les efface. Quand un administrateur met une rue « hors CS », l'identifiant de son compte et la date sont enregistrés avec la rue, lisibles par les administrateurs de son centre de secours qui gèrent ses rues ; rétablir la rue les efface. Si vous écrivez au développeur depuis Paramètres, votre messagerie lui envoie votre adresse e-mail ; elle sert seulement à vous répondre.
 
 ## Données enregistrées
 

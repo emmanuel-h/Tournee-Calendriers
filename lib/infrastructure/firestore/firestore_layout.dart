@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/member_name.dart';
+import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -23,6 +24,7 @@ abstract final class FirestoreLayout {
   static const admins = 'admins';
   static const streetParts = 'streetParts';
   static const openSectors = 'openSectors';
+  static const outside = 'outside';
 
   /// `admins/{member}`: there when [member] is an admin (PLAN §5.12).
   static DocumentReference<Map<String, dynamic>> admin(
@@ -43,6 +45,13 @@ abstract final class FirestoreLayout {
     FirebaseFirestore db,
     MemberId member,
   ) => db.collection(openSectors).doc(member.value);
+
+  /// `rescueCentres/{centre}/outside`: the streets set aside for the CS
+  /// [centre] (« Hors CS », PLAN §5.22).
+  static CollectionReference<Map<String, dynamic>> outsideOf(
+    FirebaseFirestore db,
+    RescueCentreKey centre,
+  ) => db.collection(rescueCentres).doc(centre.value).collection(outside);
 
   /// `sectors/{sector}`.
   static DocumentReference<Map<String, dynamic>> sector(

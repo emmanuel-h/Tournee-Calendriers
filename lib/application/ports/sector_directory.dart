@@ -9,8 +9,10 @@ import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_loss.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/sector/sector_summary.dart';
+import 'package:tournee_calendriers/domain/shared/commune.dart';
 import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/shared/same_items.dart';
 
 /// What the join screen shows before the newcomer asks to join (« Secteur
 /// 49 · CS Villefranche · Campagne 2026 », PLAN §5.2), read with the exact
@@ -68,6 +70,7 @@ final class SectorOverview {
     required this.pendingRequests,
     required this.callerIsActive,
     this.campaignEnded = false,
+    this.communes = const [],
   });
 
   final SectorId id;
@@ -93,6 +96,10 @@ final class SectorOverview {
   /// Whether the admin asking is an active member of it.
   final bool callerIsActive;
 
+  /// The communes it covers, in the order picked: with those of its
+  /// streets, what the CS's Couverture compares (PLAN §5.22).
+  final List<Commune> communes;
+
   @override
   bool operator ==(Object other) =>
       other is SectorOverview &&
@@ -103,7 +110,8 @@ final class SectorOverview {
       other.campaignEnded == campaignEnded &&
       other.activeMembers == activeMembers &&
       other.pendingRequests == pendingRequests &&
-      other.callerIsActive == callerIsActive;
+      other.callerIsActive == callerIsActive &&
+      sameItems(other.communes, communes);
 
   @override
   int get hashCode => Object.hash(
@@ -115,6 +123,7 @@ final class SectorOverview {
     activeMembers,
     pendingRequests,
     callerIsActive,
+    Object.hashAll(communes),
   );
 
   @override
@@ -122,7 +131,8 @@ final class SectorOverview {
       'SectorOverview(${id.value}, ${number.value}, ${centre.name}, '
       '${campaign.value}${campaignEnded ? ' ended' : ''}, '
       '$activeMembers active, $pendingRequests pending, '
-      'caller ${callerIsActive ? 'in' : 'out'})';
+      'caller ${callerIsActive ? 'in' : 'out'}'
+      '${communes.isEmpty ? '' : ', ${communes.map((c) => c.inseeCode.value).join(' ')}'})';
 }
 
 /// Why a join code shows no secteur (« Rejoindre », PLAN §5.2).
