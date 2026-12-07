@@ -19,13 +19,13 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.5.1" apply false
+    id("com.android.application") version "9.5.3" apply false
     // START: FlutterFire Configuration
     id("com.google.gms.google-services") version("4.3.15") apply false
     // END: FlutterFire Configuration
     // Never applied (built-in Kotlin, gradle.properties): it only pins the
     // Kotlin compiler AGP uses, instead of the older one AGP ships with.
-    id("org.jetbrains.kotlin.android") version "2.4.21" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
 }
 
 include(":app")
