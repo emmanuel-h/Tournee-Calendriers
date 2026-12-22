@@ -128,7 +128,7 @@ Accueil « Campagne 2026 terminée », the new-year snackbar, members' setup ent
 its marks (merged into the target's copy; rules `isStreetMove` / `isStreetMerge`, houses not checked one by one, accepted), part,
 « Retirer » to the Corbeille, « Rues dans un secteur », « Déplacer » in edit mode. The root `.gitignore` ignores `/coverage/` only
 (a bare `coverage/` hid #177's `coverage` folders). Rules of #176–#178 deployed 2026-11-30 (identical to `firestore.rules`);
-privacy sentences approved. M6 awaits the user's phone test (one build for the milestone). (mockups approved 2026-11-17), #177, #178.
+privacy sentences approved. M6 validated by the user on the phone and milestone closed (2026-12-22); follow-ups #195, #196.
 M12 planned 2026-11-17 (PLAN §5.23, #179–#181), **before** the rest of M6; #179 delivered 2026-11-27 (released in 0.26.0), its rules deployed 2026-11-29 (identical to `firestore.rules`); #190 (a visiting admin sees « Gérer l'immeuble » only with « Rues », « Corriger » and « Ignorer » only with « Campagne ») closed 2026-11-29. Roles: a super admin (global `admins` in an access
 list, written in the console only; no power over secteurs from it) names admins in the app, each admin holding per CS some of four permissions (Campagne, Secteurs, Équipes, Rues); security analysis
 recorded in PLAN §5.23 « Security » (the super admin stays anonymous, set up in the console only, nothing in the app
