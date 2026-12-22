@@ -2385,7 +2385,9 @@ BAN name (`nom_voie_ban_*`) and its commune (`insee_commune_*`). A street's line
   IGN has not mapped yet, a road only named in the BAN), the OpenFreeMap tiles are asked by name
   as today (#92), around the houses; neither → no line, the house dots alone. Used everywhere a
   line is looked up: a tick on « Ajouter des rues » (`LookUpStreetShape`), the background fill of
-  Accueil (`FillStreetShape`, 5.3), « Liste » and the zone's streets once added.
+  Accueil (`FillStreetShape`, 5.3), « Liste » and the zone's streets once added, and a street
+  added to a secteur from the CS page (`AddStreetToSector`, 5.22, #196), all through
+  `streetRoad` (the search area, `shapeOf`, `simplified()`).
 - **A tap on « Ajouter des rues »** (`LookUpStreet(StreetAtPoint)`): the BD TOPO segments within
   30 m of the finger are read; the nearest one carrying a BAN id gives the street (on a segment
   whose two sides differ, the side under the finger). Its name, commune and point come from the
@@ -2925,7 +2927,13 @@ end together, so no secteur is ever on another year than its CS.
     campaign, read from the server, writes awaited, the index following; adapter
     `FirestoreCentreStreets`) and the use cases of `organise_centre.dart`: `AddStreetToSector`
     (the BAN's numbers of the part; a street held already restored and widened, or
-    `alreadyHeld`), `MoveStreet` (the street read from the server; joined with `absorb` when
+    `alreadyHeld`; its line with it, #196: the road of its BAN id, else the map's by name,
+    around all its BAN numbers whatever the part, simplified (`streetRoad`, 5.18), looked for
+    while the target's streets are read and waited for 5 s at most; stored in the street's
+    first write, or as `StreetShapeFilled` in the same save for a street held without one, a
+    line held kept; no road, the service down or slow, or no number with a position: added
+    without a line, filled later by a phone of the secteur, 5.3. No rules change:
+    `isNewStreet` takes a `shape`, `isShapeFill` its fill), `MoveStreet` (the street read from the server; joined with `absorb` when
     the target holds the BAN street, the BAN read to tell whether the parts join),
     `RemoveStreetFromSector` (Corbeille), `ReadSectorStreetPartChoice`, `ChangeSectorStreetPart`
     (as edit mode, asking first when marked numbers leave), `ListMoveTargets` (the open

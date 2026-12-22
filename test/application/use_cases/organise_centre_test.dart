@@ -1,10 +1,14 @@
 // Organising a centre de secours (PLAN §5.22, #178): a gap added to a
 // secteur, a street moved, its part changed, removed from its secteur.
+import 'dart:async';
+
 import 'package:test/test.dart';
 import 'package:tournee_calendriers/application/ports/address_directory.dart';
 import 'package:tournee_calendriers/application/ports/centre_streets.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/application/ports/street_shapes.dart';
 import 'package:tournee_calendriers/application/use_cases/organise_centre.dart';
+import 'package:tournee_calendriers/domain/map/sector_area.dart';
 import 'package:tournee_calendriers/domain/sector/campaign_year.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
@@ -19,6 +23,7 @@ import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
+import 'package:tournee_calendriers/domain/street/street_shape.dart';
 import 'package:tournee_calendriers/domain/street/visit_status.dart';
 
 import '../../domain/sector/sector_fixtures.dart';
@@ -27,6 +32,8 @@ import '../../support/fakes/fake_centre_streets.dart';
 import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_ports.dart';
 import '../../support/fakes/fake_sector_directory.dart';
+import '../../support/fakes/fake_street_shapes.dart';
+import '../../support/geo_fixtures.dart';
 import '../../support/results.dart';
 import '../../support/street_fixtures.dart';
 
@@ -108,14 +115,20 @@ void main() {
   });
 
   group('AddStreetToSector', () {
+    late FakeStreetShapes shapes;
+    setUp(() => shapes = FakeStreetShapes());
+
     Future<Result<void, OrganiseFailure>> add({
       StreetPart part = StreetPart.whole,
+      Duration shapeWait = AddStreetToSector.defaultShapeWait,
     }) => AddStreetToSector(
       addresses,
       streets,
+      shapes,
       FakeIdGenerator('street'),
       account,
       FakeClock(_now),
+      shapeWait: shapeWait,
     )(_nationale, to: _s49, part: part);
 
     test('should add the BAN street with the numbers of its part', () async {
@@ -142,6 +155,183 @@ void main() {
         '7',
         '9',
       ]);
+    });
+
+    group('its line (#196)', () {
+      // Rue Nationale running east, the middle point a metre off the line:
+      // simplified, it is dropped.
+      final road = StreetShape([
+        [at(45.99, 4.719), at(45.99001, 4.72), at(45.99, 4.721)],
+      ]);
+      final west = at(45.99, 4.7192);
+      final east = at(45.99, 4.7208);
+
+      setUp(() {
+        shapes.answer = Ok(road);
+        // The 1 at the west end, the 9 at the east end: an area around
+        // the numbers of the part alone (7–9) would not hold the 1.
+        addresses = FakeAddressDirectory(
+          streets: {
+            _nationale: Ok(
+              StreetNumbers(
+                id: _nationale,
+                name: streetName('Rue Nationale'),
+                commune: villefranche,
+                numbers: [
+                  DirectoryNumber(number: n('1'), position: west),
+                  DirectoryNumber(number: n('7'), position: _here),
+                  DirectoryNumber(number: n('9'), position: east),
+                ],
+                invalidNumbers: 0,
+                duplicateNumbers: 0,
+              ),
+            ),
+          },
+        );
+      });
+
+      test('should add the street with its road, simplified, in the same '
+          'write, looked for by its BAN id around all its numbers', () async {
+        valueOf(await add(part: _odd7to9));
+
+        expect(streets.calls, ['add t49 street-1']);
+        final added = streets.streetOf('t49', 'street-1')!;
+        expect(added.shape, road.simplified());
+        expect(added.shape, isNot(road));
+        expect(shapes.idsAsked, [_nationale]);
+        expect(shapes.askedNames, ['Rue Nationale']);
+        expect(shapes.asked.single.$2, shapeSearchArea([west, _here, east]));
+      });
+
+      test(
+        'should add the street without a line when no road is found',
+        () async {
+          shapes.answer = const Ok(StreetShape.none);
+
+          valueOf(await add());
+
+          expect(streets.calls, ['add t49 street-1']);
+          expect(streets.streetOf('t49', 'street-1')!.shape.isEmpty, isTrue);
+        },
+      );
+
+      test('should add the street without a line when the map\'s service '
+          'fails', () async {
+        shapes.answer = const Err(StreetShapesFailure.noNetwork);
+
+        valueOf(await add());
+
+        expect(streets.calls, ['add t49 street-1']);
+        expect(streets.streetOf('t49', 'street-1')!.shape.isEmpty, isTrue);
+      });
+
+      test('should not wait for a service slower than the bound', () async {
+        // Never answers.
+        shapes.whileAsked = () => Completer<void>().future;
+
+        valueOf(await add(shapeWait: Duration.zero));
+
+        expect(shapes.askedNames, ['Rue Nationale']);
+        expect(streets.calls, ['add t49 street-1']);
+        expect(streets.streetOf('t49', 'street-1')!.shape.isEmpty, isTrue);
+      });
+
+      test('should wait a few seconds at most by default', () {
+        expect(AddStreetToSector.defaultShapeWait, const Duration(seconds: 5));
+      });
+
+      test('should add a street whose numbers have no position without '
+          'asking for its road', () async {
+        addresses = FakeAddressDirectory(
+          streets: {
+            _nationale: Ok(
+              StreetNumbers(
+                id: _nationale,
+                name: streetName('Rue Nationale'),
+                commune: villefranche,
+                numbers: [DirectoryNumber(number: n('1'))],
+                invalidNumbers: 0,
+                duplicateNumbers: 0,
+              ),
+            ),
+          },
+        );
+
+        valueOf(await add());
+
+        expect(shapes.asked, isEmpty);
+        expect(_labels(streets.streetOf('t49', 'street-1')!), ['1']);
+      });
+
+      test('should give the street held without a line its road, in the same '
+          'save', () async {
+        streets.hold('t49', _street('held', ['1'], held: _odd1to5));
+
+        valueOf(await add(part: _odd7to9));
+
+        expect(streets.calls, [
+          'save t49 held StreetPartChanged StreetShapeFilled',
+        ]);
+        expect(streets.streetOf('t49', 'held')!.shape, road.simplified());
+      });
+
+      test('should give its road to a street held whole already', () async {
+        streets.hold('t49', _street('held', ['1', '7', '9']));
+
+        valueOf(await add(part: _odd7to9));
+
+        expect(streets.calls, ['save t49 held StreetShapeFilled']);
+      });
+
+      test('should keep the line of the street held', () async {
+        final own = StreetShape([
+          [west, east],
+        ]);
+        streets.hold(
+          't49',
+          valueOf(_street('held', ['1'], held: _odd1to5).fillShape(own)).$1,
+        );
+
+        valueOf(await add(part: _odd7to9));
+
+        expect(streets.calls, ['save t49 held StreetPartChanged']);
+        expect(streets.streetOf('t49', 'held')!.shape, own);
+      });
+
+      test(
+        'should not wait for the road of a street held with a line',
+        () async {
+          // Never answers, and the bound is far: waiting for it would time
+          // the test out.
+          shapes.whileAsked = () => Completer<void>().future;
+          streets.hold(
+            't49',
+            valueOf(
+              _street('held', ['1'], held: _odd1to5).fillShape(
+                StreetShape([
+                  [west, east],
+                ]),
+              ),
+            ).$1,
+          );
+
+          valueOf(
+            await add(part: _odd7to9, shapeWait: const Duration(hours: 1)),
+          );
+
+          expect(streets.calls, ['save t49 held StreetPartChanged']);
+        },
+      );
+
+      test('should change nothing on a street held whole when no road is '
+          'found', () async {
+        shapes.answer = const Ok(StreetShape.none);
+        streets.hold('t49', _street('held', ['1', '7', '9']));
+
+        valueOf(await add(part: _odd7to9));
+
+        expect(streets.calls, isEmpty);
+      });
     });
 
     test('should widen the part of the street the secteur holds', () async {

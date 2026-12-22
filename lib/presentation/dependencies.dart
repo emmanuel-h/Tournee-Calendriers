@@ -643,6 +643,7 @@ final addStreetToSectorProvider = Provider(
   (ref) => AddStreetToSector(
     ref.watch(addressDirectoryProvider),
     ref.watch(centreStreetsProvider),
+    ref.watch(streetShapesProvider),
     ref.watch(idGeneratorProvider),
     ref.watch(memberAccountProvider),
     ref.watch(clockProvider),

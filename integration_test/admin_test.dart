@@ -36,9 +36,11 @@ import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_name.dart';
+import 'package:tournee_calendriers/domain/street/street_shape.dart';
 
 import '../test/support/fakes/fake_address_directory.dart';
 import '../test/support/fakes/fake_commune_search.dart';
+import '../test/support/fakes/fake_street_shapes.dart';
 
 /// The value of [result], which the test data guarantees.
 T _ok<T, F>(Result<T, F> result) => switch (result) {
@@ -52,6 +54,10 @@ final _villefranche = _ok(
 final _villefrancheCentre = _ok(
   GeoPoint.create(latitude: 45.9837, longitude: 4.726),
 );
+
+/// The number [n] of Rue Pasteur on the map, the numbers going east.
+GeoPoint _pasteurAt(int n) =>
+    _ok(GeoPoint.create(latitude: 45.9837, longitude: 4.726 + n * 0.0002));
 
 /// How the Android emulator reaches the computer it runs on, where the
 /// Firebase emulators listen (`firebase/firebase.json`).
@@ -94,6 +100,25 @@ Future<int> _asOwner(String method, String path, [Object? body]) async {
 Future<void> _put(String path, Map<String, Object?> fields) async {
   final status = await _asOwner('PATCH', path, {'fields': fields});
   expect(status, 200, reason: 'writing $path on the emulator');
+}
+
+/// The JSON of the documents of the collection at [path], as the owner.
+Future<String> _get(String path) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(
+      Uri.parse(
+        'http://$_host:$_firestorePort/v1/projects/$_project'
+        '/databases/(default)/documents/$path',
+      ),
+    );
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer owner');
+    final response = await request.close();
+    expect(response.statusCode, 200, reason: 'reading $path');
+    return await response.transform(utf8.decoder).join();
+  } finally {
+    client.close();
+  }
 }
 
 Map<String, Object?> _text(String value) => {'stringValue': value};
@@ -255,13 +280,24 @@ void main() {
                 commune: _villefranche,
                 numbers: [
                   for (var n = 1; n <= 5; n++)
-                    DirectoryNumber(number: HouseNumber.plain(n)),
+                    DirectoryNumber(
+                      number: HouseNumber.plain(n),
+                      position: _pasteurAt(n),
+                    ),
                 ],
                 invalidNumbers: 0,
                 duplicateNumbers: 0,
               ),
             ),
           },
+        ),
+        // Its road, stored with the street when it is added (#196).
+        streetShapes: FakeStreetShapes(
+          Ok(
+            StreetShape([
+              [_pasteurAt(0), _pasteurAt(6)],
+            ]),
+          ),
         ),
         communeSearch: FakeCommuneSearch(
           answers: {
@@ -295,6 +331,23 @@ void main() {
         'centres': _map({'villefranche': _allPermissions}),
       });
       await _seedSector12();
+      // A secteur 50 of the CS holds the 1 and the 3 of Rue Pasteur, as far
+      // as the shared index says: what « Partie de la rue » hatches (#195).
+      await _put('streetParts/69264_0100', {
+        'sector': _text('e2eSector50'),
+        'parts': _map({
+          'e2eSector50': _map({
+            'number': _int(50),
+            'centreName': _text('CS Villefranche'),
+            'odd': {
+              'arrayValue': {
+                'values': [_int(1), _int(3)],
+              },
+            },
+            'even': _text('none'),
+          }),
+        }),
+      });
       await tester.enterText(find.byKey(const Key('welcome.name')), 'Sam');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
@@ -351,7 +404,7 @@ void main() {
       expect(find.text('Secteur 12 · 2026'), findsOneWidget);
       await _waitFor(tester, find.byKey(const Key('home.adminBanner')));
       await _tap(tester, const Key('home.adminJoin'));
-      expect(find.byKey(const Key('home.adminBanner')), findsNothing);
+      await _waitGone(tester, find.byKey(const Key('home.adminBanner')));
 
       // The CS page (#40, PLAN §5.22), from the header of the CS
       // Villefranche: « Terminer 2026 », confirmed, ends the year of the
@@ -397,6 +450,11 @@ void main() {
       await _tap(tester, const ValueKey('coverage.addTo.12'));
       await _waitFor(tester, find.text('Rue Pasteur ajoutée au secteur 12.'));
       await _waitGone(tester, find.text('SANS SECTEUR (1)'));
+      // The rules took the street with its line in its first write (#196).
+      expect(
+        await _get('sectors/e2eSector12/campaigns/2026/streets'),
+        matches(RegExp(r'"shape":\s*\{\s*"arrayValue":\s*\{\s*"values"')),
+      );
       await _tap(tester, const Key('coverage.held'));
       await _waitFor(tester, find.text('SECTEUR 12 (1)'));
       await tester.tap(find.byTooltip('Que faire de Rue Pasteur'));
@@ -415,6 +473,17 @@ void main() {
       );
       await _waitFor(tester, find.text('SECTEUR 49 (1)'));
       expect(find.text('SECTEUR 12 (1)'), findsNothing);
+      // « Partie de la rue » from the CS page: the 50's numbers named, not
+      // the 49's own, whose part is changed (#195).
+      await tester.tap(find.byTooltip('Que faire de Rue Pasteur'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modifier la partie'));
+      await _waitFor(
+        tester,
+        find.text('Le 1 et le 3 sont aussi dans le secteur 50.'),
+      );
+      expect(find.textContaining('dans le secteur 49'), findsNothing);
+      await _tap(tester, const Key('part.close'));
       await tester.tap(find.byTooltip('Retour'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Retour'));

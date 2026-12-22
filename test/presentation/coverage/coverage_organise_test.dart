@@ -33,6 +33,7 @@ import '../../support/fakes/fake_member_account.dart';
 import '../../support/fakes/fake_outside_streets.dart';
 import '../../support/fakes/fake_ports.dart';
 import '../../support/fakes/fake_sector_directory.dart';
+import '../../support/fakes/fake_street_shapes.dart';
 import '../../support/results.dart';
 import '../../support/street_fixtures.dart';
 
@@ -163,6 +164,7 @@ void main() {
         addressDirectoryProvider.overrideWithValue(addresses),
         outsideStreetsProvider.overrideWithValue(FakeOutsideStreets()),
         centreStreetsProvider.overrideWithValue(streets),
+        streetShapesProvider.overrideWithValue(FakeStreetShapes()),
         idGeneratorProvider.overrideWithValue(FakeIdGenerator('street')),
         clockProvider.overrideWithValue(FakeClock(_now)),
       ],

@@ -1,6 +1,6 @@
 import 'package:tournee_calendriers/application/ports/address_directory.dart';
 import 'package:tournee_calendriers/application/ports/street_shapes.dart';
-import 'package:tournee_calendriers/domain/map/sector_area.dart';
+import 'package:tournee_calendriers/application/services/street_road.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street_shape.dart';
 
@@ -23,16 +23,14 @@ final class LookUpStreetShape {
   Future<Result<StreetShape, StreetShapesFailure>> call(
     StreetMatch match, {
     StreetNumbers? numbers,
-  }) async {
-    final area = shapeSearchArea([
+  }) => streetRoad(
+    _shapes,
+    banId: match.id,
+    name: match.name,
+    around: [
       match.position,
       for (final number in numbers?.numbers ?? const <DirectoryNumber>[])
         ?number.position,
-    ])!;
-    return (await _shapes.shapeOf(
-      banId: match.id,
-      name: match.name,
-      area: area,
-    )).map((shape) => shape.simplified());
-  }
+    ],
+  );
 }

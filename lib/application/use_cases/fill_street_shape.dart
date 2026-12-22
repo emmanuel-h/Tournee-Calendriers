@@ -1,5 +1,5 @@
 import 'package:tournee_calendriers/application/ports/street_shapes.dart';
-import 'package:tournee_calendriers/domain/map/sector_area.dart';
+import 'package:tournee_calendriers/application/services/street_road.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -51,13 +51,11 @@ final class FillStreetShape {
     if (street == null) return const Ok(ShapeFillOutcome.notNeeded);
     if (road != null) return _fill(street, road);
     if (!street.needsShape) return const Ok(ShapeFillOutcome.notNeeded);
-    final area = shapeSearchArea([
-      for (final house in street.houses) ?house.position,
-    ])!;
-    switch (await _shapes.shapeOf(
+    switch (await streetRoad(
+      _shapes,
       banId: street.banId,
       name: street.name,
-      area: area,
+      around: [for (final house in street.houses) ?house.position],
     )) {
       case Err(:final failure):
         return Err(failure);
@@ -66,7 +64,7 @@ final class FillStreetShape {
         // teammate's phone may have filled the shape meanwhile.
         final now = await _streets.find(id);
         if (now == null) return const Ok(ShapeFillOutcome.notNeeded);
-        return _fill(now, value.simplified());
+        return _fill(now, value);
     }
   }
 

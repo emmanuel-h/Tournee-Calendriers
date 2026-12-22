@@ -4,7 +4,9 @@ import 'package:tournee_calendriers/application/ports/clock.dart';
 import 'package:tournee_calendriers/application/ports/id_generator.dart';
 import 'package:tournee_calendriers/application/ports/member_account.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/application/ports/street_shapes.dart';
 import 'package:tournee_calendriers/application/services/centre_sectors.dart';
+import 'package:tournee_calendriers/application/services/street_road.dart';
 import 'package:tournee_calendriers/application/use_cases/read_other_sector_parts.dart';
 import 'package:tournee_calendriers/application/use_cases/read_street_part_choice.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
@@ -19,6 +21,7 @@ import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
 import 'package:tournee_calendriers/domain/street/street_part_choice.dart';
+import 'package:tournee_calendriers/domain/street/street_shape.dart';
 
 // Organising a centre de secours (PLAN §5.22, #178): an admin holding
 // « Rues » in the CS adds a gap of the Couverture to a secteur
@@ -104,28 +107,49 @@ final class ListMoveTargets {
 /// « + Ajouter au secteur 49 » on a gap of the Couverture, or « Ajouter une
 /// partie… » once its part is chosen (#178, PLAN §5.22): the BAN street
 /// goes to the secteur with the numbers of [part], read from the BAN, as
-/// « Ajouter des rues » adds it (`AddStreetFromMap`). Its line on the map
-/// is found later, when a phone of the secteur shows it (PLAN §5.3).
+/// « Ajouter des rues » adds it (`AddStreetFromMap`).
+///
+/// Its line on the map comes with it, in the same write (#196, PLAN §5.18):
+/// the road of its BAN id, else the map's roads of its name, around all
+/// its BAN numbers (the whole road, whatever the part), simplified
+/// (`streetRoad`). Looked for while the secteur's streets are read, and
+/// waited for [shapeWait] at most: a bonus, never a reason to fail or to
+/// wait long. Without one (no road found, the service down or slow, no
+/// number with a position) the street is added without a line, and a
+/// phone of the secteur fills it later (`FillStreetShape`, PLAN §5.3).
 ///
 /// When the secteur holds the street already (another part, or in its
 /// Corbeille), it is not added twice: the street held comes out of the
 /// Corbeille and its part grows to hold [part] too, the numbers brought in
 /// read from the BAN (`Street.changePart`); when the two parts do not make
-/// one, nothing changes ([OrganiseFailure.alreadyHeld]).
+/// one, nothing changes ([OrganiseFailure.alreadyHeld]). A street held
+/// without a line gets the road in the same save; one with a line keeps
+/// it.
 final class AddStreetToSector {
   const AddStreetToSector(
     this._addresses,
     this._streets,
+    this._shapes,
     this._ids,
     this._account,
-    this._clock,
-  );
+    this._clock, {
+    this.shapeWait = defaultShapeWait,
+  });
+
+  /// How long the road is waited for once the rest is read: IGN BD TOPO
+  /// answers within a box in well under a second (PLAN §5.18), while its
+  /// adapter gives up after 15 s and the map's after 10 s more.
+  static const defaultShapeWait = Duration(seconds: 5);
 
   final AddressDirectory _addresses;
   final CentreStreets _streets;
+  final StreetShapes _shapes;
   final IdGenerator _ids;
   final MemberAccount _account;
   final Clock _clock;
+
+  /// How long the road is waited for at most ([defaultShapeWait]).
+  final Duration shapeWait;
 
   Future<Result<void, OrganiseFailure>> call(
     BanStreetId street, {
@@ -146,6 +170,9 @@ final class AddStreetToSector {
       case Err(:final failure):
         return Err(_failureOfDirectory(failure));
     }
+    // Started now, not awaited: the road is looked for while the secteur's
+    // streets are read, and waited for only when it is needed.
+    final road = _roadOf(numbers);
     final Street? held;
     switch (await _streets.findByBanId(to, street)) {
       case Ok(:final value):
@@ -153,7 +180,9 @@ final class AddStreetToSector {
       case Err(:final failure):
         return Err(_failureOf(failure));
     }
-    if (held == null) return _addNew(numbers, to: to, part: part);
+    if (held == null) {
+      return _addNew(numbers, to: to, part: part, road: await road);
+    }
 
     final joined = held.part.joinedWith(
       part,
@@ -183,21 +212,53 @@ final class AddStreetToSector {
       changed = widened;
       changes.add(change);
     }
+    // A line set once (`fillShape` refuses to replace one): asked for only
+    // while the street held has none.
+    if (changed.shape.isEmpty) {
+      if (changed.fillShape(await road) case Ok(
+        value: (final shaped, final change),
+      )) {
+        changed = shaped;
+        changes.add(change);
+      }
+    }
     // Holding it all already (a teammate added it meanwhile): done.
     if (changes.isEmpty) return const Ok(null);
     return _written(await _streets.save(to, changed, changes));
+  }
+
+  /// The road of the street of [numbers], around all of them; none when it
+  /// is not found, the service fails, or it takes longer than [shapeWait].
+  Future<StreetShape> _roadOf(StreetNumbers numbers) async {
+    final found =
+        await streetRoad(
+          _shapes,
+          banId: numbers.id,
+          name: numbers.name,
+          around: [for (final number in numbers.numbers) ?number.position],
+        ).timeout(
+          shapeWait,
+          // The lookup goes on unheard; its answer is dropped.
+          onTimeout: () => const Ok(StreetShape.none),
+        );
+    return switch (found) {
+      Ok(:final value) => value,
+      Err() => StreetShape.none,
+    };
   }
 
   Future<Result<void, OrganiseFailure>> _addNew(
     StreetNumbers numbers, {
     required SectorOverview to,
     required StreetPart part,
+    required StreetShape road,
   }) async {
     switch (Street.create(
       id: StreetId(_ids.newId()),
       name: numbers.name.text,
       commune: numbers.commune,
       banId: numbers.id,
+      shape: road,
       part: part,
       houses: [
         for (final number in numbers.heldBy(part))
