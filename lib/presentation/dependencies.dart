@@ -667,6 +667,9 @@ final readSectorStreetPartChoiceProvider = Provider(
     ref.watch(addressDirectoryProvider),
   ),
 );
+final readSectorOtherPartsProvider = Provider(
+  (ref) => ReadSectorOtherParts(ref.watch(centreStreetsProvider)),
+);
 final changeSectorStreetPartProvider = Provider(
   (ref) => ChangeSectorStreetPart(
     ref.watch(centreStreetsProvider),

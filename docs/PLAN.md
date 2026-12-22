@@ -2102,7 +2102,8 @@ belong to no secteur at all (a valid state, not an error). This section override
   are still there to retry; the contents and the members are then listed again for what a
   teammate wrote meanwhile, a bounded number of times (#150). Port `StreetPartIndex`, adapter `FirestoreStreetPartIndex`. The reads
   (`ReadOtherSectorParts`, by secteur number) run in the background and never delay anything:
-  « Partie de la rue » reads them for a street with a BAN id (`StreetPartRequest.banId`), then
+  « Partie de la rue » reads them for a street with a BAN id (`StreetPartRequest.banId`; from
+  the CS page relative to the secteur organised, `StreetPartRequest.othersOf`, #195), then
   draws each other secteur's stretch of each side it holds, from its first dot to its last
   (3 m beyond), beside the road on the side most of its houses stand (`LineTrack.hasOnLeft`), as
   a pale band crossed by dark diagonal bars (a picture repeated along it, `line-pattern`, set
@@ -2947,7 +2948,14 @@ end together, so no secteur is ever on another year than its CS.
     its one secteur. A street worked on shows a progress; each action ends in a snackbar
     (« Rue Pasteur ajoutée au secteur 49. », « … déplacée vers le secteur 50. », « … retirée du
     secteur 49. », or why not) and the Couverture is read again. « Partie de la rue » opened
-    from the CS hatches no other secteur (the index is read relative to the open secteur).
+    from the CS hatches the other secteurs as from a secteur (#195), relative to the secteur
+    organised, not to the one open on the phone (if any): « Modifier la partie › » hatches
+    every secteur but the street's, « Ajouter une partie… » on a gap every secteur holding
+    some (the secteur it goes to is chosen afterwards); the centre is named when it is not
+    the CS's. Same warning, never blocking, and nothing when the index cannot be read
+    (`ReadSectorOtherParts` over `CentreStreets.partsOf`, the same read of
+    `streetParts/{banId}` as the open secteur's, `readStreetParts`; no rules change: an admin
+    may `get` it).
     Edit mode: « Déplacer vers un autre secteur… › » under « Partie de la rue » for an admin
     holding « Rues » in the open secteur's CS (`canMoveStreetsProvider`), the sheet « Déplacer
     Rue des Lilas » with « Vers le secteur 50 » per other secteur, a progress on the row while

@@ -1,4 +1,6 @@
 import 'package:tournee_calendriers/domain/map/part_drawing.dart';
+import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/street/house_numbers_input.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
@@ -20,6 +22,7 @@ final class StreetPartRequest {
     required this.streetName,
     required this.choice,
     this.banId,
+    this.othersOf = const OthersOfOpenSector(),
   });
 
   final String streetName;
@@ -28,6 +31,35 @@ final class StreetPartRequest {
   /// The BAN street, whose other secteurs' parts the screen reads from the
   /// shared index; null for a street typed by hand, which none can hold.
   final BanStreetId? banId;
+
+  /// Which secteur the « other secteurs » hatched are other than: the open
+  /// one by default, the one organised from the CS page (#195).
+  final OthersOf othersOf;
+}
+
+/// Which secteur « Partie de la rue » chooses a part for, so which ones it
+/// hatches as « other secteurs » (PLAN §5.15). `sealed`: the notifier reads
+/// the index one way or the other, and names a centre relative to the
+/// right one.
+sealed class OthersOf {
+  const OthersOf();
+}
+
+/// Edit mode and « Ajouter des rues »: the secteur open on the phone, left
+/// out by its own index (`ReadOtherSectorParts`).
+final class OthersOfOpenSector extends OthersOf {
+  const OthersOfOpenSector();
+}
+
+/// The CS page of [centre] (#195): the secteur [sector] whose part an admin
+/// changes, whatever secteur the phone has open, if any. Null for a gap of
+/// the Couverture, whose secteur is chosen once its part is: every secteur
+/// holding some of the street is then hatched (`ReadSectorOtherParts`).
+final class OthersOfCentreSector extends OthersOf {
+  const OthersOfCentreSector(this.centre, {this.sector});
+
+  final RescueCentre centre;
+  final SectorId? sector;
 }
 
 /// Everything « Partie de la rue » shows.

@@ -14,6 +14,7 @@ import 'package:tournee_calendriers/domain/shared/geo_point.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/removed_house.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -634,6 +635,41 @@ void main() {
     });
   });
 
+  group('ReadSectorOtherParts', () {
+    SectorPart held(int sector) => SectorPart(
+      sector: valueOf(SectorNumber.create(sector)),
+      centre: csVillefranche,
+      part: _odd1to5,
+    );
+
+    setUp(() {
+      streets.parts[_nationale] = {
+        SectorId('t50'): held(50),
+        SectorId('t49'): held(49),
+        SectorId('t12'): held(12),
+      };
+    });
+
+    test('should give what the secteurs besides the one organised hold, by '
+        'number (#195)', () async {
+      final others = await ReadSectorOtherParts(streets)(
+        _nationale,
+        besides: _s49.id,
+      );
+
+      expect(others, [held(12), held(50)]);
+      expect(streets.partsAsked, [(_nationale, _s49.id)]);
+    });
+
+    test('should give every secteur\'s part when none is left out: a gap, '
+        'whose secteur is chosen afterwards', () async {
+      final all = await ReadSectorOtherParts(streets)(_nationale);
+
+      expect(all, [held(12), held(49), held(50)]);
+      expect(streets.partsAsked, [(_nationale, null)]);
+    });
+  });
+
   group('ChangeSectorStreetPart', () {
     Future<Result<void, SectorPartRefusal>> change(
       StreetPart part, {
@@ -914,4 +950,8 @@ final class _FailingSecondRead implements CentreStreets {
     required StreetId source,
     required SectorOverview to,
   }) => _streets.move(moved, from: from, source: source, to: to);
+
+  @override
+  Future<List<SectorPart>> partsOf(BanStreetId street, {SectorId? besides}) =>
+      _streets.partsOf(street, besides: besides);
 }

@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:tournee_calendriers/domain/map/part_drawing.dart';
 import 'package:tournee_calendriers/domain/sector/my_sectors.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/street/house_numbers_input.dart';
 import 'package:tournee_calendriers/domain/street/sector_part.dart';
@@ -18,6 +19,7 @@ import 'package:tournee_calendriers/presentation/street_part/street_part_notifie
 import 'package:tournee_calendriers/presentation/street_part/street_part_state.dart';
 
 import '../../domain/sector/my_sectors_fixtures.dart';
+import '../../support/fakes/fake_centre_streets.dart';
 import '../../support/fakes/fake_my_sectors_store.dart';
 import '../../support/fakes/fake_street_part_index.dart';
 import '../../support/geo_fixtures.dart';
@@ -274,6 +276,193 @@ void main() {
       await pumpEventQueue();
 
       expect(index.asked, [nationale]);
+    });
+  });
+
+  group('other secteurs, from the CS page (#195)', () {
+    final nationale = BanStreetId('69264_0001');
+    final csArnas = valueOf(RescueCentre.create('CS Arnas'));
+    final csVillefranche = valueOf(RescueCentre.create('CS Villefranche'));
+    SectorPart held(int sector, RescueCentre centre, StreetPart part) =>
+        SectorPart(
+          sector: valueOf(SectorNumber.create(sector)),
+          centre: centre,
+          part: part,
+        );
+    late FakeCentreStreets centreStreets;
+    late FakeStreetPartIndex index;
+
+    /// Opens the screen from the CS page of [centre] on [choice] of the
+    /// BAN street [banId], for the secteur [sector] (null: a gap), the 49
+    /// of the CS Villefranche open on the phone unless [noneOpen].
+    void openFromCentre(
+      StreetPartChoice choice, {
+      required RescueCentre centre,
+      SectorId? sector,
+      BanStreetId? banId,
+      bool noneOpen = false,
+    }) {
+      container = ProviderContainer(
+        overrides: [
+          centreStreetsProvider.overrideWithValue(centreStreets),
+          streetPartIndexProvider.overrideWithValue(index),
+          mySectorsStoreProvider.overrideWithValue(
+            FakeMySectorsStore(
+              noneOpen
+                  ? MySectors.none
+                  : valueOf(
+                      MySectors.none.remember(sector49).open(sector49.id),
+                    ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      request = StreetPartRequest(
+        streetName: 'Rue Nationale',
+        choice: choice,
+        banId: banId,
+        othersOf: OthersOfCentreSector(centre, sector: sector),
+      );
+      container.listen(streetPartProvider(request), (_, _) {});
+    }
+
+    setUp(() {
+      // The open secteur's index knows another street only: asking it
+      // would hatch nothing.
+      index = FakeStreetPartIndex();
+      centreStreets = FakeCentreStreets()
+        ..parts[nationale] = {
+          SectorId('t49'): held(
+            49,
+            csVillefranche,
+            part(odd: SidePart.none, even: range(2, 2)),
+          ),
+          SectorId('t50'): held(50, csVillefranche, StreetPart.whole),
+          SectorId('t3'): held(
+            3,
+            csArnas,
+            part(odd: range(5, 7), even: SidePart.none),
+          ),
+        };
+    });
+
+    test('should hatch the secteurs besides the one organised, the open '
+        'one included, and not its own', () async {
+      openFromCentre(
+        _choice(),
+        centre: csVillefranche,
+        sector: SectorId('t50'),
+        banId: nationale,
+      );
+      await pumpEventQueue();
+
+      expect(centreStreets.partsAsked, [(nationale, SectorId('t50'))]);
+      expect(index.asked, isEmpty);
+      expect(view().drawing!.others.map((stretch) => stretch.sector.value), [
+        3,
+        49,
+      ]);
+      expect(view().overlaps, [
+        OverlapLine(sector: 3, centre: 'CS Arnas', numbers: ['5', '7']),
+        OverlapLine(sector: 49, numbers: ['2']),
+      ]);
+    });
+
+    test('should name the centres relative to the CS organised, not to the '
+        'open secteur\'s', () async {
+      openFromCentre(
+        _choice(),
+        centre: csArnas,
+        sector: SectorId('t3'),
+        banId: nationale,
+      );
+      await pumpEventQueue();
+
+      expect(view().overlaps, [
+        OverlapLine(sector: 49, centre: 'CS Villefranche', numbers: ['2']),
+        OverlapLine(
+          sector: 50,
+          centre: 'CS Villefranche',
+          numbers: ['1', '2', '3', '4', '5', '6', '7'],
+        ),
+      ]);
+    });
+
+    test('should hatch them with no secteur open on the phone', () async {
+      openFromCentre(
+        _choice(),
+        centre: csVillefranche,
+        sector: SectorId('t50'),
+        banId: nationale,
+        noneOpen: true,
+      );
+      await pumpEventQueue();
+
+      expect(view().drawing!.others, hasLength(2));
+      expect(view().overlaps.map((line) => (line.sector, line.centre)), [
+        (3, 'CS Arnas'),
+        (49, null),
+      ]);
+    });
+
+    test('should hatch every secteur holding some for a gap, whose secteur '
+        'is chosen afterwards', () async {
+      openFromCentre(_choice(), centre: csVillefranche, banId: nationale);
+      await pumpEventQueue();
+
+      expect(centreStreets.partsAsked, [(nationale, null)]);
+      // The 50 holds both sides: a stretch on each.
+      expect(
+        view().drawing!.others.map((stretch) => stretch.sector.value).toSet(),
+        {3, 49, 50},
+      );
+    });
+
+    test('should show nothing of them until the index answers, and still '
+        'give back the part chosen', () async {
+      centreStreets.holdPartsReads = Completer<void>();
+      openFromCentre(
+        _choice(),
+        centre: csVillefranche,
+        sector: SectorId('t50'),
+        banId: nationale,
+      );
+
+      expect(view().drawing!.others, isEmpty);
+      expect(view().overlaps, isEmpty);
+      centreStreets.holdPartsReads!.complete();
+      await pumpEventQueue();
+
+      expect(view().overlaps, hasLength(2));
+      expect(notifier().chosen, StreetPart.whole);
+    });
+
+    test('should change nothing when the index gives none (unreadable or '
+        'no other secteur)', () async {
+      centreStreets.parts.clear();
+      openFromCentre(
+        _choice(),
+        centre: csVillefranche,
+        sector: SectorId('t50'),
+        banId: nationale,
+      );
+      final before = view();
+      await pumpEventQueue();
+
+      expect(centreStreets.partsAsked, [(nationale, SectorId('t50'))]);
+      expect(view(), same(before));
+    });
+
+    test('should not ask for a street typed by hand', () async {
+      openFromCentre(
+        _choice(),
+        centre: csVillefranche,
+        sector: SectorId('t50'),
+      );
+      await pumpEventQueue();
+
+      expect(centreStreets.partsAsked, isEmpty);
     });
   });
 }

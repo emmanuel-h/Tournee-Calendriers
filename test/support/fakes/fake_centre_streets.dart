@@ -1,12 +1,14 @@
 // A hand-written CentreStreets: the streets of each secteur in a map, each
 // call recorded, and a failure a test may set for every call, so the use
-// cases organising a CS need no Firestore.
+// cases organising a CS need no Firestore. The shared index is a map too,
+// answering what a test put in [parts].
 import 'dart:async';
 
 import 'package:tournee_calendriers/application/ports/centre_streets.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -31,6 +33,16 @@ final class FakeCentreStreets implements CentreStreets {
 
   /// The changes of each `save`, in order.
   final saved = <List<StreetChange>>[];
+
+  /// What each secteur holds of each BAN street in the index: what
+  /// [partsOf] answers, in the order put.
+  final parts = <BanStreetId, Map<SectorId, SectorPart>>{};
+
+  /// Every [partsOf] asked, in order: the street and the secteur left out.
+  final partsAsked = <(BanStreetId, SectorId?)>[];
+
+  /// When set, [partsOf] answers only once the test completes it.
+  Completer<void>? holdPartsReads;
 
   /// Puts [street] in [sector].
   void hold(String sector, Street street) =>
@@ -91,6 +103,20 @@ final class FakeCentreStreets implements CentreStreets {
     streets[from.id]?.remove(source);
     (streets[to.id] ??= {})[moved.id] = moved;
   });
+
+  @override
+  Future<List<SectorPart>> partsOf(
+    BanStreetId street, {
+    SectorId? besides,
+  }) async {
+    partsAsked.add((street, besides));
+    await holdPartsReads?.future;
+    return [
+      for (final MapEntry(key: sector, value: part)
+          in parts[street]?.entries ?? const <MapEntry<SectorId, SectorPart>>[])
+        if (sector != besides) part,
+    ];
+  }
 
   Future<Result<void, CentreStreetsFailure>> _write(
     String call,

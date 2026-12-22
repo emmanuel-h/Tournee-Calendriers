@@ -107,6 +107,18 @@ void main() {
       ]);
     });
 
+    test('should read every entry when no secteur is left out', () {
+      final all = otherPartsFrom({
+        'sector': 't49',
+        'parts': {
+          't49': _entry(49, 'CS Villefranche'),
+          't3': _entry(3, 'CS Arnas', odd: 'none', even: [2, 8]),
+        },
+      });
+
+      expect(all.map((each) => each.sector.value), [49, 3]);
+    });
+
     test('should read none without a document, or without entries', () {
       expect(otherPartsFrom(null, except: _t49), isEmpty);
       expect(otherPartsFrom({'sector': 't49'}, except: _t49), isEmpty);

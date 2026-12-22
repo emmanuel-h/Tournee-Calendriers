@@ -5,6 +5,7 @@ import 'package:tournee_calendriers/application/ports/id_generator.dart';
 import 'package:tournee_calendriers/application/ports/member_account.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/services/centre_sectors.dart';
+import 'package:tournee_calendriers/application/use_cases/read_other_sector_parts.dart';
 import 'package:tournee_calendriers/application/use_cases/read_street_part_choice.dart';
 import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/sector/sector_id.dart';
@@ -12,6 +13,7 @@ import 'package:tournee_calendriers/domain/shared/member_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -23,7 +25,8 @@ import 'package:tournee_calendriers/domain/street/street_part_choice.dart';
 // ([AddStreetToSector]), moves a street to another secteur ([MoveStreet]),
 // changes its part ([ReadSectorStreetPartChoice], [ChangeSectorStreetPart])
 // or removes it from its secteur ([RemoveStreetFromSector]). Everything
-// reads the server and the BAN, and needs the network.
+// reads the server and the BAN, and needs the network, but the hint of what
+// the other secteurs hold ([ReadSectorOtherParts]).
 
 /// Why an action organising a CS changed nothing.
 enum OrganiseFailure {
@@ -359,6 +362,28 @@ final class ReadSectorStreetPartChoice {
     }
     return Ok((found, partChoiceOf(found, directory)));
   }
+}
+
+/// What the other secteurs hold of a BAN street, for « Partie de la rue »
+/// opened from the CS page (#195, PLAN §5.15 « Other secteurs »): the
+/// hatching and the warning, as `ReadOtherSectorParts` gives them to the
+/// open secteur, but relative to the secteur organised, which need not be
+/// the one the phone has open (there may be none).
+///
+/// Only a hint, read in the background: none when it cannot be read, and
+/// nothing ever waits for it.
+final class ReadSectorOtherParts {
+  const ReadSectorOtherParts(this._streets);
+
+  final CentreStreets _streets;
+
+  /// What the secteurs hold of [street], [besides] left out (the secteur
+  /// whose part is changed); every secteur's when it is null (a gap, whose
+  /// secteur is chosen once its part is). By secteur number, then centre.
+  Future<List<SectorPart>> call(
+    BanStreetId street, {
+    SectorId? besides,
+  }) async => bySector(await _streets.partsOf(street, besides: besides));
 }
 
 /// Why [ChangeSectorStreetPart] changed nothing. `sealed`: the screen

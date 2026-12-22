@@ -15,11 +15,15 @@ final class ReadOtherSectorParts {
 
   /// The other secteurs' parts of [street], by secteur number (then by
   /// centre, two centres may each have a secteur 12).
-  Future<List<SectorPart>> call(BanStreetId street) async {
-    final others = [...await _index.othersOf(street)];
-    return others..sort((a, b) {
-      final bySector = a.sector.value.compareTo(b.sector.value);
-      return bySector != 0 ? bySector : a.centre.name.compareTo(b.centre.name);
-    });
-  }
+  Future<List<SectorPart>> call(BanStreetId street) async =>
+      bySector(await _index.othersOf(street));
 }
+
+/// [parts] by secteur number, then by centre (two centres may each have a
+/// secteur 12): the order « Partie de la rue » names them in, whether it
+/// opens from the open secteur or from the CS page (`ReadSectorOtherParts`).
+List<SectorPart> bySector(List<SectorPart> parts) => [...parts]
+  ..sort((a, b) {
+    final bySector = a.sector.value.compareTo(b.sector.value);
+    return bySector != 0 ? bySector : a.centre.name.compareTo(b.centre.name);
+  });

@@ -23,6 +23,7 @@ import 'package:tournee_calendriers/domain/street_coverage/centre_coverage.dart'
 import 'package:tournee_calendriers/presentation/coverage/coverage_notifier.dart';
 import 'package:tournee_calendriers/presentation/coverage/coverage_state.dart';
 import 'package:tournee_calendriers/presentation/dependencies.dart';
+import 'package:tournee_calendriers/presentation/street_part/street_part_state.dart';
 
 import '../../domain/sector/sector_fixtures.dart';
 import '../../support/fakes/fake_address_directory.dart';
@@ -318,8 +319,21 @@ void main() {
       );
 
       expect(request.streetName, 'Rue Gambetta');
-      expect(request.banId, isNull);
       expect(request.choice.part, part(odd: range(5, 7), even: SidePart.none));
+    });
+
+    test('should hatch every secteur holding some of the street, the one it '
+        'goes to being chosen afterwards (#195)', () async {
+      final container = await shown();
+
+      final request = valueOf(
+        (await notifierOf(container).readGapPart(_gambetta))!,
+      );
+
+      expect(request.banId, _gambetta);
+      final others = request.othersOf as OthersOfCentreSector;
+      expect(others.centre, csVillefranche);
+      expect(others.sector, isNull);
     });
 
     for (final (failure, problem) in [
@@ -456,10 +470,47 @@ void main() {
         );
 
         expect(request.streetName, 'Rue Gambetta');
-        expect(request.banId, isNull);
         expect(request.choice.part, _gambettaOdd);
       },
     );
+
+    test('should hatch the secteurs besides the one whose street it is, '
+        'not the open one\'s (#195)', () async {
+      final container = await shown();
+
+      final request = valueOf(
+        (await notifierOf(container)
+            .readPart(StreetId('gambetta-49'), of: _number(49)))!,
+      );
+
+      expect(request.banId, _gambetta);
+      final others = request.othersOf as OthersOfCentreSector;
+      expect(others.centre, csVillefranche);
+      expect(others.sector, SectorId('t49'));
+    });
+
+    test('should read no other secteur for a street typed by hand', () async {
+      streets.hold(
+        't49',
+        valueOf(
+          Street.create(
+            id: StreetId('typed-49'),
+            name: 'Impasse du Lavoir',
+            commune: villefranche,
+            houses: [House(number: HouseNumber.plain(1))],
+          ),
+        ),
+      );
+      final container = await shown();
+
+      final request = valueOf(
+        (await notifierOf(container)
+            .readPart(StreetId('typed-49'), of: _number(49)))!,
+      );
+
+      expect(request.banId, isNull);
+      expect(request.othersOf, isA<OthersOfCentreSector>());
+    });
 
     test('should say why it could not be read', () async {
       final container = await shown();

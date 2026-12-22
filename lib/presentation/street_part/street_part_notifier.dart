@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tournee_calendriers/domain/sector/rescue_centre.dart';
 import 'package:tournee_calendriers/domain/street/house_numbers_input.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
@@ -26,7 +27,8 @@ final streetPartProvider = NotifierProvider.autoDispose
 ///
 /// For a street from the BAN, what the other secteurs hold is read from
 /// the shared index in the background (`ReadOtherSectorParts`, PLAN §5.15
-/// « Other secteurs »): once it comes, their stretches are hatched, the
+/// « Other secteurs »; `ReadSectorOtherParts` from the CS page, #195, other
+/// than the secteur organised): once it comes, their stretches are hatched, the
 /// numbers shared drawn amber and named above « Valider ». Until then,
 /// and when it cannot be read, nothing of it shows and nothing waits.
 final class StreetPartNotifier extends Notifier<StreetPartView> {
@@ -44,7 +46,16 @@ final class StreetPartNotifier extends Notifier<StreetPartView> {
   }
 
   Future<void> _readOthers(BanStreetId banId) async {
-    final others = await ref.read(readOtherSectorPartsProvider)(banId);
+    final others = switch (request.othersOf) {
+      OthersOfOpenSector() => await ref.read(readOtherSectorPartsProvider)(
+        banId,
+      ),
+      // From the CS page the open secteur's index would leave out the
+      // wrong secteur, or be none at all with no secteur open.
+      OthersOfCentreSector(:final sector) => await ref.read(
+        readSectorOtherPartsProvider,
+      )(banId, besides: sector),
+    };
     if (!ref.mounted || others.isEmpty) return;
     _show(_choice.withOthers(others));
   }
@@ -77,16 +88,19 @@ final class StreetPartNotifier extends Notifier<StreetPartView> {
   StreetPartView _view() => StreetPartView.of(
     request.streetName,
     _choice,
-    // `ref.read`: the open secteur's centre, read when the view is made;
-    // the screen does not outlive a switch of secteur.
     overlaps: switch (_choice.overlaps) {
       [] => const [],
-      final overlaps => OverlapLine.of(
-        overlaps,
-        ref.read(currentSectorProvider)?.centre,
-      ),
+      final overlaps => OverlapLine.of(overlaps, _ourCentre()),
     },
   );
+
+  /// The centre whose secteurs are named without it.
+  RescueCentre? _ourCentre() => switch (request.othersOf) {
+    // `ref.read`: the open secteur's centre, read when the view is made;
+    // the screen does not outlive a switch of secteur.
+    OthersOfOpenSector() => ref.read(currentSectorProvider)?.centre,
+    OthersOfCentreSector(:final centre) => centre,
+  };
 
   /// The number typed in [text]; null when blank or not a number.
   static int? _numberIn(String text) => int.tryParse(text.trim());

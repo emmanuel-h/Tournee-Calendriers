@@ -13,12 +13,14 @@ import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/sector/sector_number.dart';
 import 'package:tournee_calendriers/domain/street/house.dart';
 import 'package:tournee_calendriers/domain/street/house_number.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/domain/street/street_part.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_centre_streets.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_move_mapper.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_parts_document_mapper.dart';
 
 import '../../application/use_cases/street_fixtures.dart';
 import '../../domain/sector/sector_fixtures.dart';
@@ -46,6 +48,7 @@ final _s50 = _overview('t50', 50);
 const _streets49 = 'sectors/t49/campaigns/2026/streets';
 const _streets50 = 'sectors/t50/campaigns/2026/streets';
 const _index = 'streetParts/69264_0420';
+final _lilas = BanStreetId('69264_0420');
 
 /// Rue des Lilas holding [count] numbers to do, from 1, odd ones.
 Street _withNumbers(int count, {StreetPart held = StreetPart.whole}) => valueOf(
@@ -401,5 +404,72 @@ void main() {
         'movedFrom': {'sector': 't49', 'street': 'rue-des-lilas'},
       },
     );
+  });
+
+  group('partsOf', () {
+    // The index as two secteurs of the CS wrote it, the 49 last.
+    Future<void> heldBy49And50() async {
+      await db.doc(_index).set({
+        ...heldPartWrite(
+          SectorId('t50'),
+          number: _s50.number,
+          centre: csVillefranche,
+          part: part(odd: range(19, 41), even: SidePart.none),
+        ),
+      });
+      await db
+          .doc(_index)
+          .set(
+            heldPartWrite(
+              SectorId('t49'),
+              number: _s49.number,
+              centre: csVillefranche,
+              part: StreetPart.whole,
+            ),
+            SetOptions(merge: true),
+          );
+    }
+
+    test('should give the parts of the secteurs besides the one asked '
+        'for (#195)', () async {
+      await heldBy49And50();
+
+      expect(await streets.partsOf(_lilas, besides: _s49.id), [
+        SectorPart(
+          sector: _s50.number,
+          centre: csVillefranche,
+          part: part(odd: range(19, 41), even: SidePart.none),
+        ),
+      ]);
+      expect(
+        (await streets.partsOf(
+          _lilas,
+          besides: _s50.id,
+        )).map((each) => each.sector.value),
+        [49],
+      );
+    });
+
+    test('should give every secteur\'s part when none is left out', () async {
+      await heldBy49And50();
+
+      expect(
+        (await streets.partsOf(_lilas)).map((each) => each.sector.value),
+        unorderedEquals([49, 50]),
+      );
+    });
+
+    test('should give none for a street no secteur holds', () async {
+      expect(await streets.partsOf(_lilas, besides: _s49.id), isEmpty);
+    });
+
+    test('should give none when the index cannot be read', () async {
+      await heldBy49And50();
+      whenCalling(Invocation.method(#get, null))
+          .on(db.doc(_index))
+          .thenThrow(_error('permission-denied'));
+
+      expect(await streets.partsOf(_lilas, besides: _s49.id), isEmpty);
+    });
   });
 }

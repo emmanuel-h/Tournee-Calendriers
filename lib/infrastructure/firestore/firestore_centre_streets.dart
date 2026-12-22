@@ -3,11 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:tournee_calendriers/application/ports/centre_streets.dart';
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
 import 'package:tournee_calendriers/application/services/indexed_street_repository.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/firestore_layout.dart';
+import 'package:tournee_calendriers/infrastructure/firestore/firestore_street_part_index.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_document_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_move_mapper.dart';
 import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_parts_document_mapper.dart';
@@ -31,7 +34,8 @@ import 'package:tournee_calendriers/infrastructure/firestore/mappers/street_writ
 ///   moves to, naming its source (`movedStreetDocument`), and its source
 ///   deleted, as the rules want (`isStreetMove`).
 /// - **The index** (`streetParts/{banId}`) follows each write, sent in the
-///   background as the open secteur's are: a refusal is only logged.
+///   background as the open secteur's are: a refusal is only logged. It is
+///   read as the open secteur reads it (`readStreetParts`), only a hint.
 final class FirestoreCentreStreets implements CentreStreets {
   const FirestoreCentreStreets(this._db);
 
@@ -123,6 +127,10 @@ final class FirestoreCentreStreets implements CentreStreets {
     _hold(to, moved);
     _release(from, moved);
   });
+
+  @override
+  Future<List<SectorPart>> partsOf(BanStreetId street, {SectorId? besides}) =>
+      readStreetParts(_db, street, except: besides);
 
   /// The street stored as [data] in the document [id]; null when there is
   /// none, or it cannot be read (#149): it is not worked on from the CS.

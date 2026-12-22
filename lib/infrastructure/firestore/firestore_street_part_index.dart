@@ -69,13 +69,25 @@ final class FirestoreStreetPartIndex implements StreetPartIndex {
   );
 
   @override
-  Future<List<SectorPart>> othersOf(BanStreetId street) async {
-    try {
-      final snapshot = await FirestoreLayout.streetPart(_db, street).get();
-      return otherPartsFrom(snapshot.data(), except: _sector);
-    } on FirebaseException {
-      return const [];
-    }
+  Future<List<SectorPart>> othersOf(BanStreetId street) =>
+      readStreetParts(_db, street, except: _sector);
+}
+
+/// What the secteurs other than [except] hold of the BAN street [street]
+/// (every secteur's when it is null), read from `streetParts/{banId}`: by
+/// its id, from the server when it answers, else from the phone's copy;
+/// none when it cannot be read. The open secteur's reading and the CS
+/// page's (`FirestoreCentreStreets.partsOf`, #195) are the same.
+Future<List<SectorPart>> readStreetParts(
+  FirebaseFirestore db,
+  BanStreetId street, {
+  SectorId? except,
+}) async {
+  try {
+    final snapshot = await FirestoreLayout.streetPart(db, street).get();
+    return otherPartsFrom(snapshot.data(), except: except);
+  } on FirebaseException {
+    return const [];
   }
 }
 

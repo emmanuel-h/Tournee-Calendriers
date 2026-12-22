@@ -54,18 +54,20 @@ Map<String, Object?> releasedPartWrite(SectorId sector, Object removal) => {
 };
 
 /// What the secteurs other than [except] hold of the street, read from its
-/// [document]; none when there is no document. An entry that cannot be
-/// read (written by a newer app, or by hand) is left out rather than
-/// hiding the others: the index is only a hint.
+/// [document]; every secteur's when [except] is null (a gap of the CS page,
+/// whose secteur is chosen afterwards, #195); none when there is no
+/// document. An entry that cannot be read (written by a newer app, or by
+/// hand) is left out rather than hiding the others: the index is only a
+/// hint.
 List<SectorPart> otherPartsFrom(
   Map<String, Object?>? document, {
-  required SectorId except,
+  SectorId? except,
 }) {
   final parts = document?['parts'];
   if (parts is! Map<String, Object?>) return const [];
   return [
     for (final MapEntry(:key, :value) in parts.entries)
-      if (key != except.value) ?_entryFrom(value),
+      if (key != except?.value) ?_entryFrom(value),
   ];
 }
 

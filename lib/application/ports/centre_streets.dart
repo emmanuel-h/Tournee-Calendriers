@@ -1,5 +1,7 @@
 import 'package:tournee_calendriers/application/ports/sector_directory.dart';
+import 'package:tournee_calendriers/domain/sector/sector_id.dart';
 import 'package:tournee_calendriers/domain/shared/result.dart';
+import 'package:tournee_calendriers/domain/street/sector_part.dart';
 import 'package:tournee_calendriers/domain/street/street.dart';
 import 'package:tournee_calendriers/domain/street/street_change.dart';
 import 'package:tournee_calendriers/domain/street/street_id.dart';
@@ -78,4 +80,16 @@ abstract interface class CentreStreets {
     required StreetId source,
     required SectorOverview to,
   });
+
+  /// What the secteurs hold of the BAN street [street], read from the shared
+  /// index (PLAN §5.15 « Other secteurs »), the secteur [besides] left out,
+  /// every secteur's when it is null; in no particular order. The hatching
+  /// of « Partie de la rue » opened from the CS page (#195): relative to the
+  /// secteur being organised, not to the one the phone has open, as
+  /// `StreetPartIndex.othersOf` is.
+  ///
+  /// Only a hint, unlike the rest of this port: read from the server when
+  /// it answers, else from the phone's copy, and none when it cannot be
+  /// read (offline and never read, refused), without a failure.
+  Future<List<SectorPart>> partsOf(BanStreetId street, {SectorId? besides});
 }

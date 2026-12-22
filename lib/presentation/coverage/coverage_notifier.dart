@@ -136,7 +136,8 @@ final class CoverageNotifier extends Notifier<CoverageState> {
 
   /// « Ajouter une partie… » on the gap of [street] (#178): « Partie de la
   /// rue » opens on the BAN's numbers, starting from the part no secteur
-  /// holds. Null when there is no such gap.
+  /// holds, hatching what each secteur holds (#195). Null when there is no
+  /// such gap.
   Future<Result<StreetPartRequest, OrganiseProblem>?> readGapPart(
     BanStreetId street,
   ) async {
@@ -149,6 +150,10 @@ final class CoverageNotifier extends Notifier<CoverageState> {
         StreetPartRequest(
           streetName: numbers.name.text,
           choice: numbers.partChoice(part: shown.coverage.partOf(gap)),
+          banId: street,
+          // The secteur it goes to is chosen afterwards: every secteur
+          // holding some of it is hatched.
+          othersOf: OthersOfCentreSector(centre),
         ),
       ),
       Err(failure: AddressDirectoryFailure.noNetwork) => const Err(
@@ -182,11 +187,9 @@ final class CoverageNotifier extends Notifier<CoverageState> {
   });
 
   /// « Modifier la partie › » on [street] of the secteur [of] (#178): what
-  /// « Partie de la rue » opens on. Null when the secteur is not the CS's.
-  ///
-  /// The request names no BAN street, so the screen hatches no other
-  /// secteur: its index reading leaves out the open secteur, not [of], and
-  /// the Couverture says the overlaps already.
+  /// « Partie de la rue » opens on, hatching the secteurs other than [of]
+  /// (#195), whichever the phone has open. Null when the secteur is not the
+  /// CS's.
   Future<Result<StreetPartRequest, OrganiseProblem>?> readPart(
     StreetId street, {
     required SectorNumber of,
@@ -198,7 +201,12 @@ final class CoverageNotifier extends Notifier<CoverageState> {
       of: sector,
     )) {
       Ok(value: (final found, final choice)) => Ok(
-        StreetPartRequest(streetName: found.name.text, choice: choice),
+        StreetPartRequest(
+          streetName: found.name.text,
+          choice: choice,
+          banId: found.banId,
+          othersOf: OthersOfCentreSector(centre, sector: sector.id),
+        ),
       ),
       Err(:final failure) => Err(problemOfOrganise(failure)),
     };
