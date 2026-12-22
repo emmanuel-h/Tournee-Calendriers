@@ -1200,6 +1200,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.';
 
   @override
+  String get release0300Line =>
+      'Couverture : une rue ajoutée à un secteur a tout de suite son tracé sur la carte.';
+
+  @override
+  String get release0300Hatching =>
+      '« Partie de la rue », depuis la page du centre : les parties tenues par les autres secteurs sont hachurées.';
+
+  @override
   String get release0290Centre =>
       'Page du centre de secours : « Terminer » l\'année pour tous ses secteurs, puis « Démarrer » la suivante.';
 

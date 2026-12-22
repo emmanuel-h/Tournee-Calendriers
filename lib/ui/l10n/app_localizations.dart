@@ -1738,6 +1738,18 @@ abstract class AppLocalizations {
   /// **'Une maison faite changée en immeuble retire ses dons de la tournée ; « Annuler » les remet.'**
   String get release0250Building;
 
+  /// « Nouveautés » of 0.30.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'Couverture : une rue ajoutée à un secteur a tout de suite son tracé sur la carte.'**
+  String get release0300Line;
+
+  /// « Nouveautés » of 0.30.0.
+  ///
+  /// In fr, this message translates to:
+  /// **'« Partie de la rue », depuis la page du centre : les parties tenues par les autres secteurs sont hachurées.'**
+  String get release0300Hatching;
+
   /// Line of Nouveautés for 0.29.0.
   ///
   /// In fr, this message translates to:
